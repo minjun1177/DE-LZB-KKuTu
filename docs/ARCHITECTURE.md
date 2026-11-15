@@ -31,7 +31,7 @@ and communicate over an internal WebSocket link:
                          │       • robots (AI), shop, chat
                          └──────────────┬──────────────┘
                                         ▼
-                              PostgreSQL  +  Redis (optional)
+                              PostgreSQL  +  Redis
 ```
 
 The browser talks **HTTP** to the web server (to load the portal/game page and
@@ -82,25 +82,18 @@ WebSocket clients (one per entry in `MAIN_PORTS`) to the game servers.
 
 ```
 .
-├── README.md                 # install guide (original, bilingual)
+├── README.md                 # install guide
 ├── docker-compose.yml         # game + web + postgres stack
-├── Dockerfile / psql.Dockerfile
+├── Dockerfile
+├── docker-setup.sh / .bat     # Docker helper
 ├── db.sql                     # full PostgreSQL schema + seed data (~40 MB)
-├── settings.json              # high-level server settings (name, CPU counts)
-├── language.json              # available UI languages
-├── server-setup.bat           # one-shot dependency install (runs Server/setup.js)
 ├── docs/                      # ← you are here
 └── Server/
-    ├── main.js                # Electron launcher (optional desktop shell)
-    ├── runner.js              # Electron process runner / menu
-    ├── setup.js               # npm install + prunes unused .bin shims
     ├── server-*-linux.sh      # start / stop / grunt helper scripts
-    ├── package.json           # Electron launcher deps
-    ├── views/                 # Electron launcher UI (index.pug)
     └── lib/
         ├── const.js           # GAME RULES, options, scoring, themes, flags
         ├── package.json       # runtime deps (kkutu-core)
-        ├── Gruntfile.js       # client-side JS bundling (concat + uglify)
+        ├── Gruntfile.js       # client-side JS bundling (uglify)
         ├── sub/               # shared helpers + config (see below)
         ├── Game/              # game server
         │   ├── cluster.js     # cluster entry point
@@ -134,7 +127,8 @@ WebSocket clients (one per entry in `MAIN_PORTS`) to the game servers.
 | `checkpub.js` | Determines whether the instance is "public" |
 | `recaptcha.js`| reCAPTCHA verification |
 | `dcwh.js`     | Discord webhook helper |
-| `ajae.js`     | Age-gate ("아재") helper (mostly disabled) |
+| `blocker.js`  | IP block / auto-ban rules shared by the game master and workers |
+| `userlock.js` | Serialises shop requests per user |
 | `webinit.js`  | Express bootstrap, page rendering, mobile allow-list |
 
 ## 4. Request & data flow
@@ -168,9 +162,9 @@ The authoritative protocol reference is the community doc linked from
 
 ### Database access
 
-`lib/Web/db.js` builds a Mongo-style API over a `pg` connection pool plus an
-optional Redis client. On Redis failure it falls back to a "no-redis mode"
-(`FAKE_REDIS`) so the server still boots. Connection parameters come from
+`lib/Web/db.js` builds a Mongo-style API over a `pg` pool (one connection, so queries run
+in order; it reconnects by itself after a connection loss) plus a Redis client.
+Redis is required and the server starts once it is connected. Connection parameters come from
 `global.json` (`PG_USER`, `PG_PASSWORD`, `PG_HOST`, `PG_PORT`, `PG_DATABASE`).
 
 Key tables (full schema in `db.sql`, documented in `Server/README.md`):
@@ -221,11 +215,11 @@ exporting three things:
 - `config` — display metadata + the Passport `Strategy` class.
 - `strategyConfig` — `clientID` / `clientSecret` / `callbackURL`, read from
   `auth.json`.
-- `strategy(process, MainDB, Ajae)` — maps the provider profile onto KKuTu's
+- `strategy(process, MainDB)` — maps the provider profile onto KKuTu's
   internal profile (`$p.id`, `$p.name`, `$p.image`, …). User IDs are namespaced
   by provider, e.g. `discord-123456789`.
 
-`auth/example.js` is the template to copy when adding a new provider.
+To add a provider, copy an existing `auth/auth_*.js`.
 Admin privileges are granted by adding a user's `_id` to the `ADMIN` array in
 `global.json`.
 
@@ -234,8 +228,8 @@ Admin privileges are granted by adding a user's `_id` to the `ADMIN` array in
 Client-side JavaScript is authored in `lib/Web/lib/` and bundled into
 `lib/Web/public/js/` by `lib/Gruntfile.js`:
 
-- `concat` joins the per-rule kkutu scripts into `in_game_kkutu.js`.
-- `uglify` minifies each entry into `*.min.js` with the GPL banner.
+- `uglify` minifies each entry into `*.min.js` with the GPL banner; the
+  per-rule kkutu scripts become one `in_game_kkutu.min.js`.
 - The custom `pack` task wraps the bundled game script in an IIFE.
 
 Run from `Server/lib`:
@@ -259,9 +253,10 @@ cd Server
 
 ### Docker Compose
 
-`docker-compose.yml` defines three services:
+`docker-compose.yml` defines four services:
 
-- `db` — PostgreSQL (built from `psql.Dockerfile`, seeded from `db.sql`).
+- `db` — PostgreSQL (`postgres:16`, seeded from `db.sql`).
+- `redis` — Redis (sessions, rankings).
 - `game` — `node lib/Game/cluster.js 0 1`, exposes `8496` and `8080`.
 - `web` — `node lib/Web/cluster.js 1`, exposes `80`, depends on `db` + `game`.
 
@@ -269,16 +264,14 @@ cd Server
 docker compose up --build
 ```
 
-> Note: the Dockerfile pins `node:12`. Some newer features (e.g. the Discord
-> webhook integration) were validated on Node 24; align the base image with
-> your runtime if you depend on them.
-
 ## 9. Things to know / gotchas
 
 - The host `127.0.0.2` is reserved for web ↔ game communication; do not bind it
   elsewhere.
-- Redis is optional. Without it, ranking and some session features are limited
-  but the server still runs (no-redis fallback).
+- Redis is required (sessions, rankings, generated session secret).
+- The web server proves itself to the game server with a key derived from
+  `global.json` (`x-kkutu-web-key`), so both must read the same file and be
+  restarted together after an upgrade.
 - Behind Cloudflare, use **DNS only** (grey cloud) — proxying breaks room
   create/enter — and pick ports from Cloudflare's supported list.
 - `global.json` and `auth.json` are **not** committed. You must create them

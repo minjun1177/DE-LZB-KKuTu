@@ -66,6 +66,8 @@ _Escape.asKey = function(val){
 _Escape.asValue = function(val){
 	var type = typeof val;
 	
+	// Converting null to JSON stores the string 'null', making cleared ban reasons appear populated.
+	if(val === null || val === undefined) return "NULL";
 	if(val instanceof Array) return _Escape.literal("{" + val.join(',') + "}");
 	if(type == 'number') return val;
 	if(type == 'string') return _Escape.literal(val);
@@ -317,13 +319,6 @@ exports.Agent = function(type, origin){
 						}
 					}
 					callback(err, res);
-					/*
-					if(mode == "find"){
-						if(_my.sorts){
-							doc = doc.sort(_my.sorts);
-						}
-						doc.toArray(callback);
-					}else callback(err, doc);*/
 				}
 				function callback(err, doc){
 					if(f){
@@ -377,14 +372,7 @@ exports.Agent = function(type, origin){
 						JLog.warn("Unhandled mode: " + mode);
 				}
 				if(!sql) return JLog.warn("SQL is undefined. This call will be ignored.");
-				// JLog.log("Query: " + sql.slice(0, 100));
 				origin.query(sql, preCB);
-				/*if(_my.findLimit){
-					
-					c = my.source[mode](q, flag, { limit: _my.findLimit }, preCB);
-				}else{
-					c = my.source[mode](q, _my.second, flag, preCB);
-				}*/
 				return sql;
 			};
 			// limit: find 쿼리에 걸린 문서를 필터링하는 지침을 정의한다.
@@ -447,93 +435,3 @@ exports.Agent = function(type, origin){
 	};
 	this.Table = this[`${type}Table`];
 };
-/*exports.Mongo = function(col){
-	var my = this;
-	var pointer = function(mode, q, flag){
-		var _my = this;
-		_my.second = {};
-		_my.sorts = null;
-		
-		this.on = function(f, chk, onFail){
-			var c;
-			
-			function preCB(err, doc){
-				if(mode == "find"){
-					if(_my.sorts){
-						doc = doc.sort(_my.sorts);
-					}
-					doc.toArray(callback);
-				}else callback(err, doc);
-			}
-			function callback(err, doc){
-				if(err){
-					JLog.error("Error when querying: "+JSON.stringify(q));
-					JLog.error("Context: "+err.toString());
-					return;
-				}
-				
-				if(f){
-					if(chk){
-						if(isDataAvailable(doc, chk)) f(doc);
-						else{
-							if(onFail) onFail(doc);
-							else if(DEBUG) throw new Error("The data from "+mode+"["+JSON.stringify(q)+"] was not available.");
-							else JLog.warn("The data from ["+JSON.stringify(q)+"] was not available. Callback has been canceled.");
-						}
-					}else f(doc);
-				}
-			}
-			
-			if(_my.findLimit){
-				c = my.source[mode](q, flag, { limit: _my.findLimit }, preCB);
-			}else{
-				c = my.source[mode](q, _my.second, flag, preCB);
-			}
-		};
-		// limit: find 쿼리에 걸린 문서를 필터링하는 지침을 정의한다.
-		this.limit = function(_data){
-			if(global.getType(_data) == "Number"){
-				_my.findLimit = _data;
-			}else{
-				_my.second = query(arguments);
-			}
-			return this;
-		};
-		this.sort = function(_data){
-			_my.sorts = query(arguments);
-			return this;
-		};
-		// set: update 쿼리에 걸린 문서를 수정하는 지침을 정의한다.
-		this.set = function(_data){
-			_my.second['$set'] = (global.getType(_data) == "Array") ? query(arguments) : _data;
-			return this;
-		};
-		// soi: upsert 쿼리에 걸린 문서에서, insert될 경우의 값을 정한다. (setOnInsert)
-		this.soi = function(_data){
-			_my.second['$setOnInsert'] = (global.getType(_data) == "Array") ? query(arguments) : _data;
-			return this;
-		};
-		// inc: update 쿼리에 걸린 문서의 특정 값을 늘인다.
-		this.inc = function(_data){
-			_my.second = { $inc: (global.getType(_data) == "Array") ? query(arguments) : _data };
-			return this;
-		};
-	};
-
-	my.source = col;
-	my.findOne = function(){
-		return new pointer("findOne", query(arguments));
-	};
-	my.find = function(){
-		return new pointer("find", query(arguments));
-	};
-	my.update = function(){
-		return new pointer("update", query(arguments));
-	};
-	my.upsert = function(){
-		return new pointer("update", query(arguments), { upsert: true });
-	};
-	my.remove = function(){
-		return new pointer("remove", query(arguments));
-	};
-};*/

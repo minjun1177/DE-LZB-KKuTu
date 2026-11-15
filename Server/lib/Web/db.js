@@ -23,20 +23,6 @@ var GLOBAL	 = require("../sub/global.json");
 var JLog	 = require("../sub/jjlog");
 var Collection = require("../sub/collection");
 var Pub = require("../sub/checkpub");
-var Lizard = require("../sub/lizard");
-
-const FAKE_REDIS_FUNC = () => {
-	var R = new Lizard.Tail();
-
-	R.go({});
-	return R;
-};
-const FAKE_REDIS = {
-	putGlobal: FAKE_REDIS_FUNC,
-	getGlobal: FAKE_REDIS_FUNC,
-	getPage: FAKE_REDIS_FUNC,
-	getSurround: FAKE_REDIS_FUNC
-};
 
 Pub.ready = function(isPub){
 	var Redis	 = require("redis").createClient(process.env.REDIS_URL);
@@ -45,31 +31,37 @@ Pub.ready = function(isPub){
         password: GLOBAL.PG_PASSWORD,
         port: GLOBAL.PG_PORT,
         database: GLOBAL.PG_DATABASE,
-		host: GLOBAL.PG_HOST
+        host: GLOBAL.PG_HOST,
+        // Use a single connection so queries execute in order. Disconnections are recovered on the next query via the pool.
+        max: 1,
+        idleTimeoutMillis: 0
     });
 	var pgStarted = false;
 	
-	Redis.on('connect', function(){
-		connectPg();
-	});
+	// Redis is required (also serves as the web server session store). The client auto-retries until connected before startup.
+	Redis.on('connect', connectPg);
 	Redis.on('error', function(err){
 		JLog.error("Error from Redis: " + err);
-		// 이미 DB가 준비된 뒤의 오류(연결 끊김 등)에서 다시 초기화하면 ready가 두 번 불려 포트 중복 사용 등으로 서버가 죽는다.
-		if(pgStarted) return;
-		JLog.alert("Run with no-redis mode.");
-		Redis.quit();
-		connectPg(true);
 	});
-	function connectPg(noRedis){
+	// The pool emits an error when an idle connection drops (e.g., DB restart). Handling this prevents the process from crashing.
+	Pg.on('error', function(err){
+		JLog.error("Error from PostgreSQL: " + err);
+	});
+	function connectPg(){
+		// Initialize only once because 'connect' fires on every reconnection (calling ready twice crashes the server due to port conflicts).
 		if(pgStarted) return;
 		pgStarted = true;
-		Pg.connect(function(err, pgMain){
+		tryPg();
+	}
+	function tryPg(){
+		Pg.query("SELECT 1", function(err){
 			if(err){
-				JLog.error("Error when connect to PostgreSQL server: " + err.toString());
+				JLog.error("Error when connect to PostgreSQL server: " + err.toString() + " (retrying in 5 seconds)");
+				setTimeout(tryPg, 5000);
 				return;
 			}
-			var redisAgent = noRedis ? null : new Collection.Agent("Redis", Redis);
-			var mainAgent = new Collection.Agent("Postgres", pgMain);
+			var redisAgent = new Collection.Agent("Redis", Redis);
+			var mainAgent = new Collection.Agent("Postgres", Pg);
 			
 			var DB = exports;
 			var i;
@@ -78,7 +70,7 @@ Pub.ready = function(isPub){
 			DB.kkutu_cw = {};
 			DB.kkutu_manner = {};
 			
-			DB.redis = noRedis ? FAKE_REDIS : new redisAgent.Table("KKuTu_Score");
+			DB.redis = new redisAgent.Table("KKuTu_Score");
 			for(i in LANG){
 				DB.kkutu[LANG[i]] = new mainAgent.Table("kkutu_"+LANG[i]);
 				DB.kkutu_cw[LANG[i]] = new mainAgent.Table("kkutu_cw_"+LANG[i]);

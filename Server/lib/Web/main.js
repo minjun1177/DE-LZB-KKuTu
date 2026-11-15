@@ -27,10 +27,9 @@ var Exession = require("express-session");
 var Redission= require("connect-redis")(Exession);
 var Redis	 = require("redis");
 var Parser	 = require("body-parser");
-var DDDoS	 = require("dddos");
+var Crypto	 = require("crypto");
 var Server	 = Express();
 var DB		 = require("./db");
-//볕뉘 수정 구문삭제 (28)
 var JLog	 = require("../sub/jjlog");
 var WebInit	 = require("../sub/webinit");
 var GLOBAL	 = require("../sub/global.json");
@@ -57,36 +56,39 @@ var gameServers = [];
 WebInit.MOBILE_AVAILABLE = [
 	"portal", "main", "kkutu"
 ];
-const SESSION_SECRET = process.env['KKT_SESSION_SECRET'] || GLOBAL.SESSION_SECRET || 'kkutu';
+// Well-known values (legacy defaults, placeholder strings) are treated as unset.
+const PUBLIC_SESSION_SECRETS = [ "kkutu", "Your long random session secret Here", "kkutu-test-session-secret-change-me" ];
+const SESSION_SECRET_KEY = "KKuTu_SessionSecret";
 const GAME_RECONNECT_DELAY = 5000;
+var RedisClient = Redis.createClient(process.env.REDIS_URL);
+var session;
+var pending = 2; // Accept connections only after both the session secret and DB are ready.
 
 require("../sub/checkpub");
 
 JLog.info("<< KKuTu Web >>");
-if(SESSION_SECRET == 'kkutu') JLog.warn("SESSION_SECRET is not set. Set SESSION_SECRET in global.json (or KKT_SESSION_SECRET) to a long random string.");
 Server.set('views', __dirname + "/views");
 Server.set('view engine', "pug");
 // Behind a local reverse proxy (e.g., nginx), trust X-Forwarded-* headers from loopback.
 // This prevents https redirect loops and restores correct client IP/protocol.
 Server.set('trust proxy', 'loopback');
 Server.use(Express.static(__dirname + "/public"));
-Server.use("/lib", Express.static(__dirname + "/lib"));
 Server.use(Parser.urlencoded({ extended: true }));
-Server.use(Exession({
-
-	// use only for redis-installed
-	store: new Redission({
-		client: Redis.createClient(process.env.REDIS_URL),
-		ttl: 3600 * 12
-	}),
-	// use only for redis-installed
-	
-	// 세션 쿠키 서명 키. 공개된 기본값('kkutu')을 쓰면 누구나 서명된 세션 쿠키를 만들 수 있으므로
-	// global.json의 SESSION_SECRET 또는 환경 변수 KKT_SESSION_SECRET로 반드시 바꿔 주세요.
-	secret: SESSION_SECRET,
-	resave: false,
-	saveUninitialized: true
-}));
+Server.use(function(req, res, next){
+	session(req, res, next);
+});
+getSessionSecret(function(secret){
+	session = Exession({
+		store: new Redission({
+			client: RedisClient,
+			ttl: 3600 * 12
+		}),
+		secret: secret,
+		resave: false,
+		saveUninitialized: true
+	});
+	listen();
+});
 //볕뉘 수정
 Server.use(passport.initialize());
 Server.use(passport.session());
@@ -109,25 +111,6 @@ Server.use((req, res, next) => {
 	}
 });
 //볕뉘 수정 끝
-/* use this if you want
-
-DDDoS = new DDDoS({
-	maxWeight: 6,
-	checkInterval: 10000,
-	rules: [{
-		regexp: "^/(cf|dict|gwalli)",
-		maxWeight: 20,
-		errorData: "429 Too Many Requests"
-	}, {
-		regexp: ".*",
-		errorData: "429 Too Many Requests"
-	}]
-});
-DDDoS.rules[0].logFunction = DDDoS.rules[1].logFunction = function(ip, path){
-	JLog.warn(`DoS from IP ${ip} on ${path}`);
-};
-Server.use(DDDoS.express());*/
-
 WebInit.init(Server, true);
 DB.ready = function(){
 	setInterval(function(){
@@ -157,14 +140,33 @@ DB.ready = function(){
 			}
 		}
 	});
-	const portalHttpPort = Number(GLOBAL.KKT_PORTAL_HTTP_PORT) || 80;
-	Server.listen(portalHttpPort); // reverse-proxy friendly
-	if((Const.IS_SECURED || Const.WAF) && !GLOBAL.KKT_PORTAL_BEHIND_PROXY) {
-		const options = Secure();
-		const portalHttpsPort = Number(GLOBAL.KKT_PORTAL_HTTPS_PORT) || 443;
-		https.createServer(options, Server).listen(portalHttpsPort);
-	}
+	listen();
 };
+// Session cookie signing key. Uses KKT_SESSION_SECRET or global.json's SESSION_SECRET.
+// If unset, generates a random secret in Redis so all web workers share it and logins persist across restarts.
+function getSessionSecret(callback){
+	var secret = process.env['KKT_SESSION_SECRET'] || GLOBAL.SESSION_SECRET;
+
+	if(secret && !PUBLIC_SESSION_SECRETS.includes(secret)) return callback(secret);
+	JLog.warn("SESSION_SECRET is not set. Using a random secret kept in Redis.");
+	// Use SETNX followed by GET so that even if multiple workers start concurrently, only the first generated value is used.
+	RedisClient.setnx(SESSION_SECRET_KEY, Crypto.randomBytes(48).toString('hex'), function(){
+		RedisClient.get(SESSION_SECRET_KEY, function(err, saved){
+			if(err || !saved){
+				JLog.error("Failed to load the session secret from Redis: " + err);
+				return process.exit(1);
+			}
+			callback(saved);
+		});
+	});
+}
+function listen(){
+	if(--pending) return;
+	Server.listen(Number(GLOBAL.KKT_PORTAL_HTTP_PORT) || 80); // reverse-proxy friendly
+	if((Const.IS_SECURED || Const.WAF) && !GLOBAL.KKT_PORTAL_BEHIND_PROXY) {
+		https.createServer(Secure(), Server).listen(Number(GLOBAL.KKT_PORTAL_HTTPS_PORT) || 443);
+	}
+}
 Const.MAIN_PORTS.forEach(function(v, i){
 	var KEY = process.env['WS_KEY'];
 	var protocol = Const.IS_SECURED || Const.WAF ? 'wss' : 'ws';
@@ -187,7 +189,11 @@ function GameClient(id, url){
 		return true;
 	};
 	function connect(){
-		var socket = my.socket = new WS(url, { perMessageDeflate: false, rejectUnauthorized: false });
+		var socket = my.socket = new WS(url, {
+			perMessageDeflate: false,
+			rejectUnauthorized: false,
+			headers: { 'x-kkutu-web-key': Const.WEB_SERVER_KEY }
+		});
 
 		socket.on('open', function(){
 			JLog.info(`Game server #${my.id} connected`);
@@ -230,57 +236,47 @@ function GameClient(id, url){
 ROUTES.forEach(function(v){
 	require(`./routes/${v}`).run(Server, WebInit.page);
 });
+// Show the game screen if a server is selected, otherwise show the portal.
 Server.get("/", function(req, res){
 	var server = req.query.server;
-	
-	//볕뉘 수정 구문삭제(220~229, 240)
+
 	DB.session.findOne([ '_id', req.session.id ]).on(function($ses){
-		// var sid = (($ses || {}).profile || {}).sid || "NULL";
-		if(global.isPublic){
-			onFinish($ses);
-			// DB.jjo_session.findOne([ '_id', sid ]).limit([ 'profile', true ]).on(onFinish);
-		}else{
-			if($ses && $ses.profile) $ses.profile.sid = $ses._id;
-			onFinish($ses);
-		}
-	});
-	function onFinish($doc){
 		var id = req.session.id;
 
-		if($doc && $doc.profile){
-			req.session.profile = $doc.profile;
-			id = $doc.profile.sid;
+		if($ses && $ses.profile){
+			if(!global.isPublic) $ses.profile.sid = $ses._id;
+			req.session.profile = $ses.profile;
+			id = $ses.profile.sid;
 		}else{
 			delete req.session.profile;
 		}
 		page(req, res, Const.MAIN_PORTS[server] ? "kkutu" : "portal", {
 			_page: "kkutu",
-    		_id: id,
-    		PORT: Const.MAIN_PORTS[server],
-    		ROOM_PORT: Const.ROOM_PORTS[server],
-    		HOST: req.hostname,
-    		PROTOCOL: Const.IS_SECURED || Const.WAF ? "wss" : "ws",
-    		TEST: req.query.test,
-    		MOREMI_PART: Const.MOREMI_PART,
-    		AVAIL_EQUIP: Const.AVAIL_EQUIP,
-    		CATEGORIES: Const.CATEGORIES,
-    		GROUPS: Const.GROUPS,
-    		MODE: Const.GAME_TYPE,
-    		RULE: Const.RULE,
-    		OPTIONS: Const.OPTIONS,
-    		NICKNAME_LIMIT: GLOBAL.NICKNAME_LIMIT,
-    		KO_INJEONG: Const.KO_INJEONG,
-    		EN_INJEONG: Const.EN_INJEONG,
-    		KO_THEME: Const.KO_THEME,
-    		EN_THEME: Const.EN_THEME,
-    		IJP_EXCEPT: Const.IJP_EXCEPT,
-    		ogImage: "https://kkutu.delzb.app/img/kkutu/logo.png",
-    		ogURL: "https://kkutu.delzb.app/",
-    		ogTitle: "글자로 놀자! 끄투 온라인",
+			_id: id,
+			PORT: Const.MAIN_PORTS[server],
+			ROOM_PORT: Const.ROOM_PORTS[server],
+			HOST: req.hostname,
+			PROTOCOL: Const.IS_SECURED || Const.WAF ? "wss" : "ws",
+			MOREMI_PART: Const.MOREMI_PART,
+			AVAIL_EQUIP: Const.AVAIL_EQUIP,
+			CATEGORIES: Const.CATEGORIES,
+			GROUPS: Const.GROUPS,
+			MODE: Const.GAME_TYPE,
+			RULE: Const.RULE,
+			OPTIONS: Const.OPTIONS,
+			NICKNAME_LIMIT: GLOBAL.NICKNAME_LIMIT,
+			KO_INJEONG: Const.KO_INJEONG,
+			EN_INJEONG: Const.EN_INJEONG,
+			KO_THEME: Const.KO_THEME,
+			EN_THEME: Const.EN_THEME,
+			IJP_EXCEPT: Const.IJP_EXCEPT,
+			ogImage: "https://kkutu.delzb.app/img/kkutu/logo.png",
+			ogURL: "https://kkutu.delzb.app/",
+			ogTitle: "글자로 놀자! 끄투 온라인",
 			ogDescription: "끝말잇기가 이렇게 박진감 넘치는 게임이었다니!"
-				});
-			}
 		});
+	});
+});
 
 Server.get("/servers", function(req, res){
 	var list = [];
@@ -291,8 +287,6 @@ Server.get("/servers", function(req, res){
 	});
 	res.send({ list: list, max: Const.KKUTU_MAX, ports: Const.MAIN_PORTS });
 });
-
-//볕뉘 수정 구문 삭제(274~353)
 
 Server.get("/legal/:page", function(req, res){
 	// req.params는 URL 디코딩되므로(%2F → /) 다른 경로의 템플릿을 렌더링하지 못하도록 이름을 제한한다.

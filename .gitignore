@@ -1,7 +1,3 @@
-Client/node_modules
-# ^^^^^^^ ?
-Server/run.bat
-Server/node_modules
 Server/lib/node_modules
 Server/lib/Web/public/js/**
 !Server/lib/Web/public/js/jquery.js
@@ -28,15 +24,8 @@ Server/certificate.crt
 Server/private.key
 Server/fullchain.pem
 
-# log
-Server/web.log
-Server/game.log
-Server/game0.log
-Server/game1.log
-Server/game*.log
-Server/web*.log
-web.log
-game.log
+# log (web.log, game*.log, KKUTU_ERROR.log)
+*.log
 
 # notice
 Server/lib/Web/public/global_notice.html
@@ -53,3 +42,8 @@ Server/data/kkutuhot.json
 Server/data/nginx/default copy
 minitunnel
 words.sql
+Server/tunnel.sh
+kkutu_ko_20260715_backup.sql
+main_merged.sql
+users_20260715_backup.sql
+db.sql

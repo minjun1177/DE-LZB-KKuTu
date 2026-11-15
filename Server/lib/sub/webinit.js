@@ -160,11 +160,7 @@ function page(req, res, file, data){
 	if(GLOBAL.WAF && !cfConnectingIp && !isInternalIp(addr)) return res.status(403).send("Direct ip connection is not allowed.");
 
 	// URL ...?locale=en_US (또는 /locale/en_US) 로 언어를 바꾸면 쿠키에 저장되어 계속 유지된다.
-	
-	// if(exports.STATIC) data.static = exports.STATIC[data.lang];
-	data.season = GLOBAL.SEASON;
-	data.season_pre = GLOBAL.SEASON_PRE;
-	
+
 	data.locale = getLanguage(data.lang, data._page || file.split('_')[0], data._shop);
 	data.session = req.session;
 	if((/mobile/i).test(req.get('user-agent')) || req.query.mob){
@@ -198,7 +194,7 @@ exports.init = function(Server, shop){
 		var lang = req.params.lang;
 		
 		if(page.substr(0, 2) == "m/") page = page.slice(2);
-			if(page == "portal" || page == "v2") page = "kkutu";
+			if(page == "portal") page = "kkutu";
 		res.send("window.L = "+JSON.stringify(getLanguage(lang, page, shop))+";");
 	});
 	// 언어 전환: 쿠키에 저장하고 원래 보던 페이지로 돌아간다. (다른 사이트로의 이동은 허용하지 않는다)
@@ -219,3 +215,4 @@ exports.init = function(Server, shop){
 	});
 };
 exports.page = page;
+exports.isInternalIp = isInternalIp;

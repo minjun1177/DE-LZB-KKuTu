@@ -9,8 +9,6 @@ KKuTu는 몇 개의 JSON 파일에서 설정을 읽습니다. 그중 두 개
 
 | 파일 | git 추적 | 용도 |
 |------|:--------:|------|
-| `settings.json` (레포 루트) | ✅ | 상위 수준 런처 설정 (서버 이름, CPU 수) |
-| `language.json` (레포 루트) | ✅ | 사용 가능한 UI 언어 |
 | `Server/lib/sub/global.json` | ❌ | 메인 런타임 설정 (포트, DB, 관리자, 웹훅 등) |
 | `Server/lib/sub/auth.json`   | ❌ | 제공자별 OAuth 클라이언트 ID / 시크릿 |
 | SSL 파일 (`Server/*.crt`, `*.key`, `fullchain.pem`) | ❌ | `IS_SECURED`/`WAF`가 켜졌을 때의 TLS 자료 |
@@ -18,28 +16,6 @@ KKuTu는 몇 개의 JSON 파일에서 설정을 읽습니다. 그중 두 개
 > 아래에 문서화된 키는 실제로 코드가 읽는 것들입니다. JSON 파일이 커밋되지
 > 않으므로, 여기의 구조를 참고 기준으로 삼고 레포에 템플릿이 있다면 그것을
 > 복사해 사용하세요.
-
----
-
-## `settings.json` (레포 루트)
-
-Electron 런처와 시작 스크립트가 사용합니다.
-
-```json
-{
-    "server-name": "DE LZB KKuTu",
-    "web-num-cpu": 1,
-    "game-num-cpu": 1,
-    "game-num-inst": 1
-}
-```
-
-| 키 | 의미 |
-|----|------|
-| `server-name`   | 표시 이름 (`KKT_SV_NAME` 환경 변수로도 덮어쓸 수 있음) |
-| `web-num-cpu`   | 웹 cluster 워커 수 |
-| `game-num-cpu`  | 게임 cluster 워커 수 (인스턴스당 slave 수) |
-| `game-num-inst` | 게임 서버 인스턴스 수 |
 
 ---
 
@@ -79,17 +55,16 @@ Electron 런처와 시작 스크립트가 사용합니다.
 | `PG_PORT` | number | PostgreSQL 포트 |
 | `PG_DATABASE` | string | PostgreSQL 데이터베이스 이름 |
 
-> Redis는 기본 `redis.createClient()` 설정으로 연결됩니다(설정 키 없음). Redis를
-> 사용할 수 없으면 서버는 경고를 남기고 "no-redis 모드"로 실행됩니다.
+> Redis는 `redis.createClient(process.env.REDIS_URL)`로 연결됩니다(설정 키 없음).
+> **Redis는 필수입니다.** 웹 세션, 랭킹, 자동 생성된 세션 비밀 키를 보관하며,
+> 서버는 Redis에 연결된 뒤에 시작합니다.
 
 ### 게임플레이 / 포털
 
 | 키 | 타입 | 의미 |
 |----|------|------|
 | `NICKNAME_LIMIT` | object | `{ "TERM": <닉네임 변경 간격(일), 0이면 제한 없음>, "REGEX": [ "<금지 문자 정규식>", "<플래그>" ] }`. 클라이언트와 `routes/major.js`(`/profile`)에서 검사 |
-| `SESSION_SECRET` | string | 웹 세션 쿠키 서명 키. **길고 임의의 문자열로 꼭 설정하세요** (환경 변수 `KKT_SESSION_SECRET`도 가능). 기본값 `kkutu`는 공개된 값입니다 |
-| `SEASON` | any | 현재 시즌 표시 (`sub/webinit.js`) |
-| `SEASON_PRE` | any | 프리시즌 표시 (`sub/webinit.js`) |
+| `SESSION_SECRET` | string | 웹 세션 쿠키 서명 키 (환경 변수 `KKT_SESSION_SECRET`이 우선). 비어 있거나 공개된 예시 값이면 무작위 값을 한 번 만들어 Redis(`KKuTu_SessionSecret`)에 보관하고 모든 웹 워커가 함께 씁니다 |
 | `KKUTUHOT_PATH` | string | 인기 단어 데이터 파일 경로 (`routes/admin.js`, `Server/data/kkutuhot.json` 참고) |
 
 ### 어뷰징 방지 / 자동 차단
@@ -155,7 +130,7 @@ OAuth 자격 증명을 제공자별 키로 담습니다. `lib/Web/auth/` 아래�
 
 지원 제공자(`lib/Web/auth/`에 각각 파일 존재): **discord, google, github,
 naver, kakao, facebook, instagram, twitch, twitter, spotify, line**
-(그리고 `daldalso`는 현재 `.not.js` 접미사로 비활성화됨).
+`clientID`(또는 `consumerKey`)가 비어 있는 제공자는 건너뜁니다.
 
 ```json
 {
@@ -177,7 +152,7 @@ naver, kakao, facebook, instagram, twitch, twitter, spotify, line**
 - `kakao`와 `twitter`는 필드의 일부만 사용합니다(예: Kakao는 `clientID` +
   `callbackURL`만 필요, Twitter는 전략에 따라 consumer 키/시크릿과 함께
   `callbackURL` 사용).
-- 새 제공자를 추가하려면 `lib/Web/auth/example.js`를 복사하고 `passport-*`
+- 새 제공자를 추가하려면 기존 `lib/Web/auth/auth_*.js` 하나를 복사하고 `passport-*`
   전략을 연결한 뒤 `auth.json`에 해당 블록을 추가하세요.
   [ARCHITECTURE.ko.md §6](./ARCHITECTURE.ko.md#6-인증) 참고.
 
@@ -187,7 +162,9 @@ naver, kakao, facebook, instagram, twitch, twitter, spotify, line**
 
 | 변수 | 설정 주체 | 의미 |
 |------|-----------|------|
-| `KKT_SV_NAME` | 시작 스크립트 / 셸 | 서버 표시 이름 (`settings.json`의 폴백) |
+| `KKT_SV_NAME` | 시작 스크립트 / 셸 | 서버 표시 이름 (페이지 제목 앞에 붙음) |
+| `KKT_SESSION_SECRET` | 셸 | 세션 쿠키 비밀 키. `SESSION_SECRET`보다 우선 |
+| `REDIS_URL` | 셸 / compose | Redis 주소 (기본 `redis://127.0.0.1:6379`) |
 | `KKUTU_PORT` | 게임 `cluster.js` | 포크된 게임 워커의 포트 |
 | `CHANNEL` | 게임 `cluster.js` | slave의 채널 번호 |
 | `WS_KEY` | 웹 `cluster.js` | 웹 워커의 게임 서버 클라이언트 식별자 |

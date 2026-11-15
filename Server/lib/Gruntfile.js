@@ -22,7 +22,6 @@ const LIST = [
 	"global",
 	
 	"in_login",
-	"in_game_kkutu",
 	"in_game_kkutu_help",
 	"in_admin",
 	"in_portal",
@@ -60,18 +59,11 @@ module.exports = function(grunt){
 			build: {
 				files: files
 			}
-		},
-		concat: {
-			basic: {
-				src: KKUTU_LIST,
-				dest: "Web/lib/in_game_kkutu.js"
-			}
 		}
 	});
 	grunt.loadNpmTasks('grunt-contrib-uglify');
-	grunt.loadNpmTasks('grunt-contrib-concat');
 	
-	grunt.registerTask('default', ['concat', 'uglify']);
+	grunt.registerTask('default', ['uglify']);
 	grunt.registerTask('pack', 'Log', function(){
 		var done = this.async();
 		var url = __dirname + "/" + KKUTU;

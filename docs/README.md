@@ -15,7 +15,7 @@ documents below.
 | Document | Audience | What it covers |
 |----------|----------|----------------|
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Developers | Process model, directory layout, request/data flow, game-mode system, build pipeline |
-| [`CONFIGURATION.md`](./CONFIGURATION.md) | Operators & developers | Every config file (`settings.json`, `global.json`, `auth.json`), env vars, ports |
+| [`CONFIGURATION.md`](./CONFIGURATION.md) | Operators & developers | Every config file (`global.json`, `auth.json`), env vars, ports |
 | [`../README.md`](../README.md) | New users | Original install guide (Windows / Linux), license |
 | [`../Server/README.md`](../Server/README.md) | Server admins | Bilingual ops manual: admin commands, admin page, DB schema, public HTTP API, WebSocket events |
 

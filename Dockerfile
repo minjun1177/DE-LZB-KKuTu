@@ -5,8 +5,7 @@ FROM node:24.22.1-bookworm-slim
 
 WORKDIR /app/Server
 
-# Dependency layer (cacheable). heapdump is optional and skipped:
-# its nan-based build fails on modern Node, and Game/master.js tolerates its absence.
+# Dependency layer (cacheable).
 COPY Server/lib/package.json Server/lib/package-lock.json ./lib/
 RUN cd lib && npm ci --omit=optional --no-audit --no-fund
 

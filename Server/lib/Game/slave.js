@@ -28,11 +28,11 @@ var HTTPS_Server
 if(Const.IS_SECURED || Const.WAF) {
 	const options = Secure();
 	HTTPS_Server = https.createServer(options)
-		.listen(global.test ? (Const.TEST_PORT + 30) : process.env['KKUTU_PORT']); // WHY?????
+		.listen(process.env['KKUTU_PORT']);
 	Server = new WebSocket.Server({server: HTTPS_Server});
 } else {
 	Server = new WebSocket.Server({
-		port: global.test ? (Const.TEST_PORT + 30) : process.env['KKUTU_PORT'], // WHY?????
+		port: process.env['KKUTU_PORT'],
 		perMessageDeflate: false
 	});
 }
@@ -42,8 +42,7 @@ var Lizard = require('../sub/lizard');
 var MainDB = require('../Web/db');
 var JLog = require('../sub/jjlog');
 var GLOBAL = require('../sub/global.json');
-var DCWH = require('../sub/dcwh');
-let UseDiscordWebhook = GLOBAL.USE_DISCORD_WEBHOOK && GLOBAL.DISCORD_WEBHOOK_URL && GLOBAL.DISCORD_WEBHOOK_URL.startsWith("https://discord.com/api/webhooks/");
+var Blocker = require('../sub/blocker');
 
 var DIC = {};
 var DNAME = {};
@@ -51,128 +50,10 @@ var ROOM = {};
 var RESERVED = {};
 
 const CHAN = process.env['CHANNEL'];
-const DEVELOP = Master.DEVELOP;
 const GUEST_PERMISSION = Master.GUEST_PERMISSION;
 const ENABLE_ROUND_TIME = Master.ENABLE_ROUND_TIME;
 const ENABLE_FORM = Master.ENABLE_FORM;
 const MODE_LENGTH = Master.MODE_LENGTH;
-const BAD_CHAT_REGEXP = new RegExp([
-	"느으*[^가-힣]*금마?",
-	"니[^가-힣]*(엄|앰|엠)",
-	"(ㅄ|ㅅㅂ|ㅂㅅ)",
-	"미친(년|놈)?",
-	"(병|븅|빙)[^가-힣]*신",
-	"보[^가-힣]*지",
-	"(새|섀|쌔|썌)[^가-힣]*(기|끼)",
-	"섹[^가-힣]*스",
-	"(시|씨|쉬|쒸)이*입?[^가-힣]*(발|빨|벌|뻘|팔|펄)",
-	"십[^가-힣]*새",
-	"씹",
-	"(애|에)[^가-힣]*미",
-	"자[^가-힣]*지",
-	"존[^가-힣]*나",
-	"좆|죶",
-	"지[^가-힣]*랄",
-	"창[^가-힣]*(녀|년|놈)",
-	"fuck",
-	"sex"
-].join('|'), 'i');
-
-function addDate(num){
-	if(isNaN(num)) return;
-	return Date.now() + num * 24 * 60 * 60 * 1000;
-}
-
-function hasBadWord(text){
-	if(typeof text !== 'string') return false;
-	BAD_CHAT_REGEXP.lastIndex = 0;
-	return BAD_CHAT_REGEXP.test(text);
-}
-
-function getAutobanReason(reasonKey){
-	const autoban = GLOBAL.AUTOBAN || {};
-	const reasonMap = autoban.AUTOBAN_REASON || {};
-	return reasonMap[reasonKey] || reasonKey;
-}
-
-function getClientBlockIp($c){
-	if(!$c) return null;
-	// remoteAddress는 WAF / USE_X_FORWARDED_FOR 설정을 반영해 결정된 값이다.
-	return $c.remoteAddress || null;
-}
-function safeSocketSend(socket, text){
-	if(!socket || socket.readyState !== 1) return false;
-	try{
-		socket.send(text);
-		return true;
-	}catch(e){
-		return false;
-	}
-}
-
-function applyAutobanToClient($c, reasonKey){
-	if(!GLOBAL.USE_AUTOBAN) return false;
-	if(!MainDB || !MainDB.ip_block) return false;
-	if(!$c) return false;
-	if($c.admin || (Array.isArray(GLOBAL.ADMIN) && GLOBAL.ADMIN.indexOf($c.id) !== -1)) return false;
-
-	const blockIp = getClientBlockIp($c);
-	if(!blockIp) return false;
-
-	const autoban = GLOBAL.AUTOBAN || {};
-	const reasonText = getAutobanReason(reasonKey);
-	const isForever = !!autoban.IS_AUTOBAN_FOREVER;
-	let reasonBlocked = reasonText;
-	let ipBlockedUntil = -1;
-
-	if(!isForever){
-		let days = Number(autoban.AUTOBAN_DAYS);
-		if(isNaN(days) || days < 1) days = 1;
-		reasonBlocked = `${autoban.AUTOBAN_MESSAGE || ''}${reasonText}`;
-		ipBlockedUntil = addDate(days);
-	}
-
-	MainDB.ip_block.findOne([ '_id', blockIp ]).on(function($body){
-		if($body) MainDB.ip_block.update([ '_id', blockIp ]).set([ 'reasonBlocked', reasonBlocked ], [ 'ipBlockedUntil', ipBlockedUntil ]).on();
-		else MainDB.ip_block.insert([ '_id', blockIp ], [ 'reasonBlocked', reasonBlocked ], [ 'ipBlockedUntil', ipBlockedUntil ]).on();
-	});
-	if(UseDiscordWebhook){
-		if(typeof DCWH.sendDiscordWebhookOnAutoban === 'function') DCWH.sendDiscordWebhookOnAutoban($c.id, blockIp, reasonText, GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH);
-	}
-
-	safeSocketSend($c.socket, JSON.stringify({
-		type: 'error',
-		code: 446,
-		reasonBlocked: reasonBlocked,
-		ipBlockedUntil: ipBlockedUntil
-	}));
-	if($c.socket) $c.socket.close();
-
-	JLog.info(`[AutoBan] IP ${blockIp} blocked for ${$c.id} (${reasonText})`);
-	return true;
-}
-
-function shouldAutobanByBadChat($c, text){
-	if(!GLOBAL.USE_AUTOBAN) return false;
-	if(!hasBadWord(text)) return false;
-	if($c && $c.subPlace && $c.pracRoom && $c.pracRoom.gaming) return false;
-	if($c && $c.place && ROOM[$c.place] && ROOM[$c.place].gaming) return false;
-
-	const autoban = GLOBAL.AUTOBAN || {};
-	let clearSecond = Number(autoban.BAD_CLEAR_SECOND);
-	let maxCount = Number(autoban.MAX_BAD_COUNT_ON_CHAT);
-	const now = Date.now();
-
-	if(isNaN(clearSecond) || clearSecond < 1) clearSecond = 60;
-	if(isNaN(maxCount) || maxCount < 1) maxCount = 1;
-
-	if(!$c._badChatExpireAt || now > $c._badChatExpireAt) $c._badChatCount = 0;
-	$c._badChatCount = ($c._badChatCount || 0) + 1;
-	$c._badChatExpireAt = now + (clearSecond * 1000);
-
-	return $c._badChatCount >= maxCount;
-}
-
 JLog.info(`<< KKuTu Server:${Server.options.port} >>`);
 
 process.on('uncaughtException', function(err){
@@ -251,30 +132,12 @@ Server.on('connection', function(socket, info){
 	MainDB.session.findOne([ '_id', key ]).limit([ 'profile', true ]).on(function($body){
 		$c = new KKuTu.Client(socket, $body ? $body.profile : null, key);
 		$c.admin = GLOBAL.ADMIN.indexOf($c.id) != -1;
-		
-		/* Enhanced User Block System [S] */
-		var forwardedFor = info.headers['x-forwarded-for'];
-		var forwardedIp = forwardedFor ? forwardedFor.split(',')[0].trim() : null;
-		var cfConnectingIp = info.headers['cf-connecting-ip'];
-		$c.forwardedIp = forwardedIp || null;
-		if(GLOBAL.WAF){
-			$c.remoteAddress = cfConnectingIp || forwardedIp || info.connection.remoteAddress;
-		}else{
-			$c.remoteAddress = GLOBAL.USER_BLOCK_OPTIONS.USE_X_FORWARDED_FOR
-				? (cfConnectingIp || forwardedIp || info.connection.remoteAddress)
-				: info.connection.remoteAddress;
-		}
-		/* Enhanced User Block System [E] */
+		$c.remoteAddress = Blocker.getRemoteAddress(info);
 		if(DIC[$c.id]){
 			DIC[$c.id].send('error', { code: 408 });
 			DIC[$c.id].socket.close();
 		}
-		if(DEVELOP && !Const.TESTER.includes($c.id)){
-			$c.send('error', { code: 500 });
-			$c.socket.close();
-			return;
-		}
-		checkIpBlock($c, function(){
+		Blocker.checkIpBlock($c, function(){
 		$c.refresh().then(function(ref){
 			if($c.socket.readyState !== 1) return;
 			if(ref.result == 200){
@@ -299,35 +162,6 @@ Server.on('connection', function(socket, info){
 		});
 	});
 });
-/* Enhanced User Block System [S] */
-function checkIpBlock($c, next){
-	var opts = GLOBAL.USER_BLOCK_OPTIONS || {};
-	var blockIp;
-
-	if(!opts.USE_MODULE) return next();
-	if(opts.BLOCK_IP_ONLY_FOR_GUEST && !$c.guest) return next();
-	if(!(blockIp = getClientBlockIp($c))) return next();
-
-	MainDB.ip_block.findOne([ '_id', blockIp ]).on(function($body){
-		var ipBlockedUntil, reasonBlocked;
-
-		if(!$body || !$body.reasonBlocked) return next();
-		ipBlockedUntil = Number($body.ipBlockedUntil);
-		if(isNaN(ipBlockedUntil)) ipBlockedUntil = 0;
-		// 기한이 지난 차단은 마스터가 접속 시 해제하므로 여기서는 유효한 차단만 막는다.
-		if(ipBlockedUntil !== -1 && ipBlockedUntil <= Date.now()) return next();
-		reasonBlocked = $body.reasonBlocked || opts.DEFAULT_BLOCKED_TEXT;
-		safeSocketSend($c.socket, JSON.stringify({
-			type: 'error',
-			code: 446,
-			reasonBlocked: reasonBlocked,
-			ipBlockedUntil: ipBlockedUntil
-		}));
-		$c.socket.close();
-		DCWH.sendDiscordWebhookOnJoinBaneduser($c.id, blockIp, reasonBlocked, $body.ipBlockedUntil || "Unknown", GLOBAL.IS_DISCORD_WEBHOOK_ENGLISH);
-	});
-}
-/* Enhanced User Block System [E] */
 Server.on('error', function(err){
 	JLog.warn("Error on ws: " + err.toString());
 });
@@ -372,8 +206,8 @@ KKuTu.onClientMessage = function($c, msg){
 				return;
 			}
 			msg.value = msg.value.substr(0, 500);
-			if(shouldAutobanByBadChat($c, msg.value)){
-				applyAutobanToClient($c, 'BAD_CHAT');
+			if(Blocker.shouldAutobanByBadChat($c, msg.value, ($c.subPlace && $c.pracRoom && $c.pracRoom.gaming) || (ROOM[$c.place] && ROOM[$c.place].gaming))){
+				Blocker.applyAutoban($c, 'BAD_CHAT');
 				return;
 			}
 			if(msg.relay){

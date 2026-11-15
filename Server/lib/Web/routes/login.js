@@ -18,19 +18,17 @@
 
 const MainDB	 = require("../db");
 const JLog	 = require("../../sub/jjlog");
-// const Ajae	 = require("../../sub/ajaejs").checkAjae;
 const passport = require('passport');
-const glob = require('glob-promise');
 const GLOBAL	 = require("../../sub/global.json");
 const config = require('../../sub/auth.json');
 const path = require('path')
+const isInternalIp = require('../../sub/webinit').isInternalIp;
 
 function process(req, accessToken, MainDB, $p, done) {
     $p.token = accessToken;
     $p.sid = req.session.id;
 
     const now = Date.now();
-    $p.sid = req.session.id;
     req.session.admin = GLOBAL.ADMIN.includes($p.id);
     req.session.authType = $p.authType;
     
@@ -44,14 +42,6 @@ function process(req, accessToken, MainDB, $p, done) {
 			'createdAt': now
 		}).on(() => done(null, $p), null, (err) => done(err || new Error("Failed to save the session")));
     }, null, (err) => done(err || new Error("Failed to load the user")));
-}
-function isInternalIp(ip){
-	var normalized = String(ip || "").trim().toLowerCase();
-	
-	if(normalized.startsWith("::ffff:")) normalized = normalized.slice(7);
-	if(normalized == "::1" || normalized == "127.0.0.1") return true;
-	if(normalized.startsWith("10.") || normalized.startsWith("192.168.")) return true;
-	return /^172\.(1[6-9]|2\d|3[0-1])\./.test(normalized);
 }
 
 exports.run = (Server, page) => {
@@ -67,6 +57,8 @@ exports.run = (Server, page) => {
     const strategyList = {};
     
 	for (let i in config) {
+		// Skip providers with empty keys without logging an error, as they are intentionally unused.
+		if (!config[i].clientID && !config[i].consumerKey) continue;
 		try {
 			let auth = require(path.resolve(__dirname, '..', 'auth', 'auth_' + i + '.js'))
 			Server.get('/login/' + auth.config.vendor, passport.authenticate(auth.config.vendor))
@@ -74,7 +66,7 @@ exports.run = (Server, page) => {
 				successRedirect: '/',
 				failureRedirect: '/loginfail'
 			}))
-			passport.use(new auth.config.strategy(auth.strategyConfig, auth.strategy(process, MainDB /*, Ajae */)));
+			passport.use(new auth.config.strategy(auth.strategyConfig, auth.strategy(process, MainDB)));
 			strategyList[auth.config.vendor] = {
 				vendor: auth.config.vendor,
 				displayName: auth.config.displayName,
@@ -99,9 +91,7 @@ exports.run = (Server, page) => {
 			let id = String(req.query.id || "ADMIN");
 			let lp = {
 				id: id,
-				title: "LOCAL #" + id,
-				birth: [ 4, 16, 0 ],
-				_age: { min: 20, max: undefined }
+				title: "LOCAL #" + id
 			};
 			MainDB.session.upsert([ '_id', req.session.id ]).set([ 'profile', JSON.stringify(lp) ], [ 'createdAt', now ]).on(function($res){
 				MainDB.users.update([ '_id', id ]).set([ 'lastLogin', now ]).on();

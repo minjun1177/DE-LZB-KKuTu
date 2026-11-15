@@ -30,7 +30,7 @@ KKuTu는 **두 개의 독립적인 Node.js 프로그램**으로 실행되며, �
                          │       • 로봇(AI), 상점, 채팅  │
                          └──────────────┬──────────────┘
                                         ▼
-                              PostgreSQL  +  Redis (선택)
+                              PostgreSQL  +  Redis
 ```
 
 브라우저는 웹 서버와 **HTTP**로 통신하여(포털/게임 페이지 로드, JSON API 호출),
@@ -80,25 +80,18 @@ node lib/Web/cluster.js <cpuCount>
 
 ```
 .
-├── README.md                 # 설치 가이드 (원본, 이중 언어)
+├── README.md                 # 설치 가이드
 ├── docker-compose.yml         # game + web + postgres 스택
-├── Dockerfile / psql.Dockerfile
+├── Dockerfile
+├── docker-setup.sh / .bat     # Docker 실행 도우미
 ├── db.sql                     # 전체 PostgreSQL 스키마 + 시드 데이터 (~40 MB)
-├── settings.json              # 상위 수준 서버 설정 (이름, CPU 수)
-├── language.json              # 사용 가능한 UI 언어
-├── server-setup.bat           # 의존성 일괄 설치 (Server/setup.js 실행)
 ├── docs/                      # ← 현재 위치
 └── Server/
-    ├── main.js                # Electron 런처 (선택적 데스크톱 셸)
-    ├── runner.js              # Electron 프로세스 러너 / 메뉴
-    ├── setup.js               # npm install + 불필요한 .bin 셸 정리
     ├── server-*-linux.sh      # 시작 / 중지 / grunt 보조 스크립트
-    ├── package.json           # Electron 런처 의존성
-    ├── views/                 # Electron 런처 UI (index.pug)
     └── lib/
         ├── const.js           # 게임 규칙, 옵션, 점수, 테마, 플래그
         ├── package.json       # 런타임 의존성 (kkutu-core)
-        ├── Gruntfile.js       # 클라이언트 JS 번들링 (concat + uglify)
+        ├── Gruntfile.js       # 클라이언트 JS 번들링 (uglify)
         ├── sub/               # 공용 헬퍼 + 설정 (아래 참고)
         ├── Game/              # 게임 서버
         │   ├── cluster.js     # cluster 진입점
@@ -132,7 +125,8 @@ node lib/Web/cluster.js <cpuCount>
 | `checkpub.js` | 인스턴스가 "공개"인지 판별 |
 | `recaptcha.js`| reCAPTCHA 검증 |
 | `dcwh.js`     | Discord 웹훅 헬퍼 |
-| `ajae.js`     | 연령 제한("아재") 헬퍼 (대부분 비활성) |
+| `blocker.js`  | 게임 마스터와 워커가 함께 쓰는 IP 차단 / 자동 차단 규칙 |
+| `userlock.js` | 상점 요청을 사용자별로 순서대로 처리 |
 | `webinit.js`  | Express 부트스트랩, 페이지 렌더링, 모바일 허용 목록 |
 
 ## 4. 요청 & 데이터 흐름
@@ -165,9 +159,9 @@ node lib/Web/cluster.js <cpuCount>
 
 ### 데이터베이스 접근
 
-`lib/Web/db.js`는 `pg` 커넥션 풀과 선택적 Redis 클라이언트 위에 Mongo 스타일
-API를 구성합니다. Redis 실패 시 "no-redis 모드"(`FAKE_REDIS`)로 폴백하여 서버가
-계속 부팅됩니다. 연결 파라미터는 `global.json`에서 옵니다(`PG_USER`,
+`lib/Web/db.js`는 `pg` 풀(연결 1개 — 쿼리가 순서대로 실행되고, 연결이 끊기면
+스스로 다시 연결)과 Redis 클라이언트 위에 Mongo 스타일 API를 구성합니다.
+Redis는 필수이며 연결된 뒤에 서버가 시작합니다. 연결 파라미터는 `global.json`에서 옵니다(`PG_USER`,
 `PG_PASSWORD`, `PG_HOST`, `PG_PORT`, `PG_DATABASE`).
 
 주요 테이블(전체 스키마는 `db.sql`, 문서는 `Server/README.md`):
@@ -218,11 +212,11 @@ Grunt로 번들링됩니다.
 - `config` — 표시 메타데이터 + Passport `Strategy` 클래스.
 - `strategyConfig` — `auth.json`에서 읽는 `clientID` / `clientSecret` /
   `callbackURL`.
-- `strategy(process, MainDB, Ajae)` — 제공자 프로필을 KKuTu 내부
+- `strategy(process, MainDB)` — 제공자 프로필을 KKuTu 내부
   프로필(`$p.id`, `$p.name`, `$p.image` 등)로 매핑합니다. 사용자 ID는 제공자별로
   네임스페이스가 붙습니다. 예: `discord-123456789`.
 
-`auth/example.js`는 새 제공자를 추가할 때 복사하는 템플릿입니다. 관리자 권한은
+새 제공자를 추가하려면 기존 `auth/auth_*.js` 하나를 복사하세요. 관리자 권한은
 `global.json`의 `ADMIN` 배열에 사용자의 `_id`를 추가하여 부여합니다.
 
 ## 7. 빌드 파이프라인 (Grunt)
@@ -230,8 +224,8 @@ Grunt로 번들링됩니다.
 클라이언트 측 JavaScript는 `lib/Web/lib/`에서 작성되며 `lib/Gruntfile.js`에 의해
 `lib/Web/public/js/`로 번들링됩니다.
 
-- `concat`: 규칙별 kkutu 스크립트를 `in_game_kkutu.js`로 합칩니다.
-- `uglify`: 각 항목을 GPL 배너와 함께 `*.min.js`로 압축합니다.
+- `uglify`: 각 항목을 GPL 배너와 함께 `*.min.js`로 압축합니다. 규칙별 kkutu
+  스크립트는 `in_game_kkutu.min.js` 하나가 됩니다.
 - 커스텀 `pack` 태스크: 번들된 게임 스크립트를 IIFE로 감쌉니다.
 
 `Server/lib`에서 실행:
@@ -255,9 +249,10 @@ cd Server
 
 ### Docker Compose
 
-`docker-compose.yml`은 세 가지 서비스를 정의합니다.
+`docker-compose.yml`은 네 가지 서비스를 정의합니다.
 
-- `db` — PostgreSQL(`psql.Dockerfile`로 빌드, `db.sql`로 시드).
+- `db` — PostgreSQL(`postgres:16`, `db.sql`로 시드).
+- `redis` — Redis(세션, 랭킹).
 - `game` — `node lib/Game/cluster.js 0 1`, `8496`과 `8080` 노출.
 - `web` — `node lib/Web/cluster.js 1`, `80` 노출, `db` + `game`에 의존.
 
@@ -265,16 +260,14 @@ cd Server
 docker compose up --build
 ```
 
-> 참고: Dockerfile은 `node:12`를 고정합니다. 일부 최신 기능(예: Discord 웹훅
-> 통합)은 Node 24에서 검증되었으므로, 해당 기능에 의존한다면 베이스 이미지를
-> 런타임에 맞추세요.
-
 ## 9. 알아둘 점 / 주의사항
 
 - 호스트 `127.0.0.2`는 웹 ↔ 게임 통신용으로 예약되어 있으니 다른 곳에
   바인딩하지 마세요.
-- Redis는 선택 사항입니다. 없으면 랭킹과 일부 세션 기능이 제한되지만 서버는
-  계속 동작합니다(no-redis 폴백).
+- Redis는 필수입니다(세션, 랭킹, 자동 생성된 세션 비밀 키).
+- 웹 서버는 `global.json`에서 만든 키(`x-kkutu-web-key`)로 게임 서버에 자신을
+  증명합니다. 두 서버가 같은 파일을 읽어야 하며, 업그레이드 후에는 함께 다시
+  시작해야 합니다.
 - Cloudflare 뒤에서는 **DNS only**(회색 구름)를 사용하세요 — 프록시는 방
   생성/입장을 깨뜨립니다 — 그리고 Cloudflare가 지원하는 포트를 선택하세요.
 - `global.json`과 `auth.json`은 **커밋되지 않습니다.** 직접 생성해야 합니다

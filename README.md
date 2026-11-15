@@ -1,108 +1,146 @@
 # DE LZB KKuTu
- - 해당 레포지토리는 쪼리핑님의 [끄투](https://github.com/JJoriping/KKuTu)를 커스텀하여 만든 레포지토리입니다.
 
-# KKuTu
-- Made by [JJoriping](http://blog.jjo.kr/)
-- Special thanks to
-	* [샌드박스 :: SDBX](http://cafe.naver.com/sdbx)
-	* [SWMaestro](http://www.swmaestro.kr)
-	* You to have interested in this repository :)
-- [KKuTu Wiki](https://github.com/JJoriping/KKuTu/wiki)
-- [프리 서버 목록](http://jjo.kr/kkutu)
-- Languages
-	* [한국어](#한국어)
-	* [English](#english)
+> 글자로 놀자! 끄투 온라인 — Rule the words! KKuTu Online
 
-## 한국어
-> 글자로 놀자! 끄투 온라인
+**끄투**는 끝말잇기·자음퀴즈·십자말풀이 등 여러 단어 게임을 모은 온라인 게임이며, 이 저장소는 쪼리핑님의 [KKuTu](https://github.com/JJoriping/KKuTu)를 고쳐 만든 서버입니다.
+**웹 서버**(포털·로그인·상점)와 **게임 서버**(로비·게임 방)가 따로 뜨고, **PostgreSQL**과 **Redis**를 함께 씁니다.
 
-**끄투**는 여러분의 어휘력을 발휘할 수 있는 다양한 단어 게임들이 모여 있는 캐주얼 게임입니다.
-로봇과 혼자서 게임을 할 수도 있고, 서버에 접속해 있는 다른 사람들과 함께 할 수도 있죠.
-이 저장소는 여러분이 **끄투**를 즐기기 위해 준비해야 할 것들에 대해 알리고 있습니다.
+```text
+ 브라우저 ──HTTP──▶ 웹 서버 (lib/Web, KKT_PORTAL_HTTP_PORT)
+    │                 │  └─ ws + x-kkutu-web-key ─┐
+    │                 ▼                           ▼
+    │           PostgreSQL / Redis ◀── 게임 서버 마스터 (lib/Game, MAIN_PORTS)  : 로비
+    └──WebSocket──────────────────────▶ 게임 서버 워커   (ROOM_PORTS + 채널)    : 게임 방
+```
 
-### 설치 방법
-#### Windows 환경
-1. 이 레포지토리를 내려받습니다.
-1. [node.js](https://nodejs.org/ko/) 인스톨러를 내려받아 설치(버전 8 이상)합니다. [npm](https://www.npmjs.com/)과 함께 설치되어야 합니다.
-1. 명령 프롬프트에서 `npm install -g grunt grunt-cli`를 입력해 [grunt](https://gruntjs.com/)를 설치합니다.
-1. [PostgreSQL](https://www.postgresql.org/) 인스톨러를 내려받아 *pgAdmin*(자동으로 설치됨)과 함께 설치합니다.
-1. *pgAdmin*을 실행시키고 SQL 파일(`./db.sql`)을 데이터베이스에 입력시킵니다.
-	* 자세한 과정은 [개발자 블로그][dev-blog]를 참고하세요.
-1. 배치 파일(`./server-setup.bat`)을 실행시킵니다.
-1. 배치 파일(`./Server/run.bat`)을 실행시킵니다.
-	* 되도록 이 배치 파일을 직접 종료하지 말고 이를 실행시켜 나타나는 창을 종료하세요.
+---
 
-#### Linux 환경
-1. 이 레포지토리를 내려받습니다.
-1. 패키지 매니저를 이용하여 [node.js](https://nodejs.org/)와 [npm](https://www.npmjs.com/)을 설치(버전 8 이상)합니다.
-1. `npm install -g grunt grunt-cli`를 입력해 [grunt](https://gruntjs.com/)를 설치합니다.
-1. 패키지 매니저를 이용하여 [PostgreSQL](https://www.postgresql.org/)과 *psql*을 설치합니다.
-1. SQL 파일(`./db.sql`)을 데이터베이스에 입력시킵니다.
-	1. 명령어를 다음 예와 같이 입력할 수 있습니다: `sudo -u postgres psql --quiet main < ./db.sql`
-1. 섈 스크립트 파일(`./server-setup.bat`)을 실행시킵니다. (Windows 전용 파일이지만 Linux에서도 작동합니다.)
-1. 경로 `./Server`에서 다음 명령어들을 차례대로 실행합니다:
-	1. (게임 서버) `node lib/Game/cluster.js 0 1`
-	1. (웹 서버) `node lib/Web/cluster.js 1`
+## Quickstart
 
-#### 공통
-- PostgreSQL 데이터베이스 서버에 접속하기 위해 설정 파일(`./Server/lib/sub/global.json`)에서 `PG_PASS` 값을 **반드시** 수정해야 합니다.
-- 폴더 `./Server/lib/sub`에 oAuth 설정 파일(`auth.json`)과 전역 설정 파일(`global.json`)을 **반드시** 만들어 주세요. 본 레포지토리에는 각 파일의 양식이 들어가 있습니다.
-- 본 레포지토리에는 [WordNet](https://wordnet.princeton.edu/) 자료가 포함되어 있습니다. 서버를 운영할 때 반드시 사용자에게 이에 대한 라이선스를 안내해야 합니다.
-- 호스트 `127.0.0.2`는 웹 서버와 게임 서버 사이의 연결을 위해 예약된 주소이므로 이 주소를 사용하지 말아야 합니다.
-- 서버가 정상적으로 설치된 다음부터는 서버를 실행시키기 위해서 가장 마지막 단계만 수행하면 됩니다.
-- 서버가 성공적으로 열린 후 웹 브라우저에서 `127.0.0.1`(다른 사람들은 해당 컴퓨터의 외부 IP 주소)로 접속하여 끄투를 즐길 수 있습니다.
-- 랭킹 및 세션 기능 일부는 [Redis](https://redis.io/) 서버가 실행되어야만 작동합니다. 일단 이를 설치하지 않아도 서버가 작동할 수 있도록 조치했습니다.
-- [Cloudflare](https://www.cloudflare.com/)를 이용하는 경우, DNS 탭의 status를 `DNS only`로 두세요. `DNS and HTTP proxy (CDN)`으로 둘 경우, 방 만들기와 방 입장이 불가합니다.
+| 필요한 것 | 버전 | 비고 |
+| --- | --- | --- |
+| **Node.js** | 20 이상 | 내장 `fetch`를 씁니다 |
+| **PostgreSQL** | 13 이상 | 사전·사용자·상점 |
+| **Redis** | 5 이상 | **필수** — 세션, 랭킹, 세션 비밀 키 |
+| **Docker + Compose v2** | 선택 | Option A에서만 필요 |
 
-### 라이선스
-- 모든 소스 코드에 대해: [GNU 일반 공중 사용 라이선스](https://github.com/JJoriping/KKuTu/blob/master/LICENSE)
-- 모든 이미지 및 소리에 대해: [크리에이티브 커먼즈 라이선스 CC BY](https://creativecommons.org/licenses/by/4.0/)
-	- 다만 본 레포지토리에서 제공하는 소스 코드로 끄투 서비스를 운영하기 위해 이들을 사용하는 경우 저작자 표시(BY)를 생략할 수 있습니다.
+```bash
+# 1. 저장소 받기
+git clone https://github.com/minjun1177/DE-LZB-KKuTu.git && cd DE-LZB-KKuTu
 
-## English
-> Rule the words! KKuTu Online
+# 2. Docker로 한 번에 띄우기 (DB, Redis, 게임 서버, 웹 서버)
+./docker-setup.sh up
 
-**KKuTu** is a casual game containing various word games that let players use their vocabulary.
-Players can play alone with a robot, or play with other players who have entered to a server.
-This repository provides you what you have to prepare to play **KKuTu**.
+# 3. 브라우저에서 http://localhost/ 접속
+```
 
-### How to Install
-#### For Windows
-1. Download or clone this repository to your machine.
-1. Install [node.js](https://nodejs.org/en/) and [npm](https://www.npmjs.com/)(this will be installed automatically). The version should be ≥8.
-1. Open *cmd* and run `npm install -g grunt grunt-cli` to install [grunt](https://gruntjs.com/).
-1. Install [PostgreSQL](https://www.postgresql.org/) database server and *pgAdmin*(this will be installed automatically).
-1. Run *pgAdmin* and put the SQL file(`./db.sql`) into your database.
-	* For further details, visit [my blog][dev-blog].
-1. Run the batch file(`./server-setup.bat`).
-1. Run the batch file(`./Server/run.bat`).
-	* If you want to close the server, it is recommended that closing not the command prompt window, but the window generated by the command.
+---
 
-#### For Linux
-1. Download or clone this repository to your machine.
-1. Install [node.js](https://nodejs.org/en/) and [npm](https://www.npmjs.com/) via a package manager. The version should be ≥8.
-1. Run `npm install -g grunt grunt-cli` to install [grunt](https://gruntjs.com).
-1. Install [PostgreSQL](https://www.postgresql.org/) database server via a package manager.
-1. Put the SQL file(`./db.sql`) into your database.
-	1. Run a command like: `sudo -u postgres psql --quiet main < ./db.sql`
-1. Run the shell script file(`./server-setup.bat`). (It is a batch file for Windows but it will also work on Linux.)
-1. Run these on working directory `./Server` in order:
-	1. (Game server) `node lib/Game/cluster.js 0 1`
-	1. (Web server) `node lib/Web/cluster.js 1`
+## Installation / Usage
 
-#### Common
-- You MUST edit the file(`./Server/lib/sub/global.json`) to connect to your PostgreSQL database server.
-- You MUST create two files(`./Server/lib/sub/auth.json`, `./Server/lib/sub/global.json`) to turn on this server.
-- This repository contains some data from [WordNet](https://wordnet.princeton.edu/). Please provide users the license of WordNet when you operate this server.
-- The host `127.0.0.2` is reserved for connections between your web server and game server.
-- Once the server is successfully installed, you can do just the last step of above-mentioned guideline whenever you want to run the server.
-- You can open a browser and go to `127.0.0.1`(or external IP address for other people) to play **KKuTu**.
-- Ranking and some session features require [Redis](https://redis.io/) server. This is optional.
-- If you use Cloudflare, you should set status of DNS Tab to 'DNS only'. The status 'DNS and HTTP proxy (CDN)' could disable to open and enter to a room.
+### Option A — Docker
 
-### License
-- [GNU General Public License](https://github.com/JJoriping/KKuTu/blob/master/LICENSE) for all source codes in this repository.
-- [Creative Commons License CC BY](https://creativecommons.org/licenses/by/4.0/) for all images and sounds in this repository.
-	- But if you use these for operating KKuTu service provided by this repository, you may omit the attribution(BY).
+```bash
+./docker-setup.sh up        # 빌드 후 실행, 준비되면 주소를 알려 줍니다
+./docker-setup.sh logs      # 웹/게임 로그 보기
+./docker-setup.sh down      # 종료 (DB는 남김)
+```
 
-[dev-blog]: http://blog.jjo.kr/220935346136
+**Windows:** `docker-setup.bat`을 같은 인자로 실행합니다. 자세한 내용은 [`docs/DOCKER.md`](./docs/DOCKER.md).
+
+### Option B — Linux에 직접 설치
+
+```bash
+# 1. DB를 만들고 덤프를 넣습니다
+sudo -u postgres createdb main
+sudo -u postgres psql --quiet main < ./db.sql
+
+# 2. 설정 파일을 양식에서 복사해 채웁니다 (아래 Configuration 참고)
+cp Server/lib/sub/global.inc.json Server/lib/sub/global.json
+cp Server/lib/sub/auth.inc.json   Server/lib/sub/auth.json
+
+# 3. 의존성을 설치하고 클라이언트 스크립트를 빌드합니다
+cd Server/lib
+npm ci --omit=optional
+npx grunt default pack
+
+# 4. 서버를 켭니다 (게임 서버 2개 + 웹 서버 1개, 로그는 Server/*.log)
+cd ..
+./server-start-linux.sh
+```
+
+| 스크립트 (`Server/`) | 하는 일 |
+| --- | --- |
+| `server-start-linux.sh` | 게임 서버와 웹 서버를 백그라운드로 실행 |
+| `server-stop-linux.sh` | 실행 중인 서버 종료 |
+| `server-restart-linux.sh` | 종료 후 다시 실행 |
+| `server-grunt-linux.sh` | 종료 → 클라이언트 빌드 → 실행 |
+
+**직접 실행:** `Server/`에서 `node lib/Game/cluster.js <서버 번호> <워커 수>`, `node lib/Web/cluster.js <워커 수>`.
+
+**Important:** 게임 서버와 웹 서버는 **같은 `global.json`**을 읽어야 서로 연결됩니다. 코드를 올린 뒤에는 둘 다 다시 시작하세요.
+
+---
+
+## Configuration / Environment Variables
+
+설정 파일은 `Server/lib/sub/`에 두며 git에 올라가지 않습니다. 전체 항목은 [`docs/CONFIGURATION.ko.md`](./docs/CONFIGURATION.ko.md).
+
+| 파일 | 양식 | 내용 |
+| --- | --- | --- |
+| `global.json` | `global.inc.json` | 포트, DB 접속, 관리자, 차단, 웹후크 |
+| `auth.json` | `auth.inc.json` | OAuth 제공자 키 (비워 둔 제공자는 꺼짐) |
+| `pub.txt` | 저장소에 포함 | 있으면 **공개 모드**, 없으면 내부망 전용 개발 모드 |
+
+| 항목 (`global.json`) | 기본값 | 설명 |
+| --- | --- | --- |
+| `PG_PASSWORD` | 없음 | **반드시** 바꿔야 하는 PostgreSQL 비밀번호 |
+| `PASS` | 없음 | **반드시** 바꿔야 하는 관리 비밀번호 |
+| `ADMIN` | `[]` | 관리자 사용자 ID 목록 |
+| `MAIN_PORTS` / `ROOM_PORTS` | `[8080]` / `[8496]` | 게임 서버별 로비 포트 / 게임 방 시작 포트 |
+| `KKT_PORTAL_HTTP_PORT` | `80` | 웹 서버 포트 |
+| `GAME_SERVER_HOST` | `127.0.0.2` | 웹 서버가 게임 서버에 붙을 때 쓰는 주소 (다른 용도로 쓰지 마세요) |
+| `SESSION_SECRET` | 자동 생성 | 비우면 무작위 값을 만들어 Redis에 보관 |
+
+| 환경 변수 | 기본값 | 설명 |
+| --- | --- | --- |
+| `KKT_SV_NAME` | 없음 | 페이지 제목 앞에 붙는 서버 이름 |
+| `KKT_SESSION_SECRET` | 없음 | `SESSION_SECRET`보다 먼저 쓰는 세션 비밀 키 |
+| `REDIS_URL` | `redis://127.0.0.1:6379` | Redis 주소 |
+
+**Cloudflare:** 게임 포트는 프록시되지 않으므로 DNS 상태를 `DNS only`로 두세요.
+
+---
+
+## Project Structure
+
+```text
+DE-LZB-KKuTu/
+├── Dockerfile, docker-compose.yml     # Docker 이미지와 스택
+├── docker-setup.sh, docker-setup.bat  # Docker 실행 도우미
+├── db.sql                             # PostgreSQL 덤프
+├── deploy/                            # Docker용 global.json / auth.json
+├── docs/                              # 구조·설정·Docker 문서
+└── Server/
+    ├── server-*-linux.sh              # 실행 / 종료 / 재시작 / 빌드
+    ├── data/                          # nginx 설정 예시 등
+    └── lib/
+        ├── package.json, Gruntfile.js
+        ├── const.js                   # 게임 규칙과 상수
+        ├── Game/                      # 게임 서버 (cluster → master / slave, games/)
+        ├── Web/                       # 웹 서버 (routes/, auth/, views/, lang/, public/)
+        │   └── lib/                   # 클라이언트 스크립트 원본 (grunt가 public/js로 빌드)
+        └── sub/                       # 공용 모듈과 설정 파일
+```
+
+---
+
+## Compatibility / License
+
+| 항목 | 내용 |
+| --- | --- |
+| **OS** | Linux (직접 설치), Windows / macOS (Docker) |
+| **소스 코드** | [GNU GPL v3](./LICENSE) |
+| **이미지·소리** | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — 이 저장소의 코드로 끄투를 운영할 때는 저작자 표시를 생략할 수 있습니다 |
+| **사전 자료** | [WordNet](https://wordnet.princeton.edu/) 자료가 들어 있으므로 운영 시 사용자에게 라이선스를 안내해야 합니다 |
+| **원작** | [JJoriping/KKuTu](https://github.com/JJoriping/KKuTu) · [KKuTu Wiki](https://github.com/JJoriping/KKuTu/wiki) |

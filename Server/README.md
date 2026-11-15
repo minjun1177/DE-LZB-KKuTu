@@ -53,7 +53,6 @@ nvm use 24
 | kill     |    킥할 ID    |   -   |                       유저의 소켓 연결을 끊습니다.                    |
 | tailroom |  추적할 방 번호   |   -   |                         방의 정보를 불러옵니다.                     |
 | tailuser |  추적할 유저 ID  |   -   |                        유저의 정보를 불러옵니다.                     |
-| dump     |      -      |   -   | 메모리 스냅샷을 /home/kkutu_memdump . . . .heapsnapshot으로 저장합니다. |
 | ban      |  밴할 유저 ID   | 밴 기한  |            유저의 서버출입을   arg2 일까지 불허가 합니다. *2번은 필수가 아닙니다.*        |
 | ipban    |    밴할 IP    | 밴 기한  |        1번의 IP의 서버출입을 arg2 일까지 불허가 합니다. *2번은 필수가 아닙니다.*        |
 | unban    | 밴 해제할 유저 ID |   -   |                       유저의 서버출입을 허가합니다.                    |
@@ -540,7 +539,6 @@ Type `#` in chat, then enter the command.
 | kill     | User ID      | -           | Disconnects the specified user's socket. |
 | tailroom | Room number  | -           | Loads information about the specified room. |
 | tailuser | User ID      | -           | Loads information about the specified user. |
-| dump     | -            | -           | Saves a memory snapshot to `/home/kkutu_memdump....heapsnapshot`. |
 | ban      | User ID      | Ban expiry  | Blocks the user from entering the server until the date in arg2. *arg2 is optional.* |
 | ipban    | IP           | Ban expiry  | Blocks the IP from entering the server until the date in arg2. *arg2 is optional.* |
 | unban    | User ID      | -           | Removes the ban for the specified user. |

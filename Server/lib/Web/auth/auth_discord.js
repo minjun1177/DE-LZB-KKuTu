@@ -16,7 +16,7 @@ module.exports.strategyConfig = {
     scope: "identify"
 }
 
-module.exports.strategy = (process, MainDB, Ajae) => {
+module.exports.strategy = (process, MainDB) => {
     return (req, accessToken, refreshToken, profile, done) => {
         const $p = {};
 

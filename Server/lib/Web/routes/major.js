@@ -16,12 +16,10 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-var Web		 = require("request");
 var MainDB	 = require("../db");
 var JLog	 = require("../../sub/jjlog");
 var GLOBAL	 = require("../../sub/global.json");
 var Const	 = require("../../const");
-var DB		 = require("../db");
 var UserLock = require("../../sub/userlock");
 
 var ENHANCE_COST = 160; // 강화할때 드는 돈
@@ -123,13 +121,7 @@ Server.get("/search/words", function(req, res){
 	});
 });
 Server.get("/box", function(req, res){
-	if(req.session.profile){
-		/*if(Const.ADMIN.indexOf(req.session.profile.id) == -1){
-			return res.send({ error: 555 });
-		}*/
-	}else{
-		return res.send({ error: 400 });
-	}
+	if(!req.session.profile) return res.send({ error: 400 });
 	MainDB.users.findOne([ '_id', req.session.profile.id ]).limit([ 'box', true ]).on(function($body){
 		if(!$body){
 			res.send({ error: 400 });
@@ -174,12 +166,15 @@ Server.get("/injeong/:word", function(req, res){
 				if($ij.theme == '~') return res.send({ error: 406 });
 				else return res.send({ error: 403 });
 			}
-			Web.get("https://namu.moe/w/" + encodeURI(word), function(err, _res){
-				if(err) return res.send({ error: 400 });
-				else if(_res.statusCode != 200) return res.send({ error: 405 });
+			fetch("https://namu.moe/w/" + encodeURI(word)).then(function(_res){
+				if(_res.body) _res.body.cancel().catch(function(){});
+				if(_res.status != 200) return res.send({ error: 405 });
 				MainDB.kkutu_injeong.insert([ '_id', word ], [ 'theme', theme ], [ 'createdAt', now ], [ 'writer', req.session.profile.id ]).on(function($res){
 					res.send({ message: "OK" });
 				});
+			}, function(err){
+				JLog.warn(`Failed to look up '${word}' for injeong: ${err}`);
+				res.send({ error: 400 });
 			});
 		});
 	});
@@ -191,114 +186,7 @@ Server.get("/shop", function(req, res){
 	MainDB.kkutu_shop.find().limit([ 'cost', true ], [ 'term', true ], [ 'group', true ], [ 'options', true ], [ 'updatedAt', true ]).on(function($goods){
 		res.json({ goods: $goods });
 	});
-	// res.json({ error: 555 });
 });
-
-
-Server.get("/v2", function(req, res){
-	var server = req.query.server;
-	
-	//볕뉘 수정 구문삭제(220~229, 240)
-	DB.session.findOne([ '_id', req.session.id ]).on(function($ses){
-		// var sid = (($ses || {}).profile || {}).sid || "NULL";
-		if(global.isPublic){
-			onFinish($ses);
-			// DB.jjo_session.findOne([ '_id', sid ]).limit([ 'profile', true ]).on(onFinish);
-		}else{
-			if($ses) $ses.profile.sid = $ses._id;
-			onFinish($ses);
-		}
-	});
-	function onFinish($doc){
-		var id = req.session.id;
-
-		if($doc){
-			req.session.profile = $doc.profile;
-			id = $doc.profile.sid;
-		}else{
-			delete req.session.profile;
-		}
-		page(req, res, "v2", {
-			_page: "kkutu",
-			_id: id,
-			PORT: Const.MAIN_PORTS[server],
-			ROOM_PORT: Const.ROOM_PORTS[server],
-			HOST: req.hostname,
-			PROTOCOL: Const.IS_SECURED || Const.WAF ? "wss" : "ws",
-			TEST: req.query.test,
-			MOREMI_PART: Const.MOREMI_PART,
-			AVAIL_EQUIP: Const.AVAIL_EQUIP,
-			CATEGORIES: Const.CATEGORIES,
-			GROUPS: Const.GROUPS,
-			MODE: Const.GAME_TYPE,
-			RULE: Const.RULE,
-			OPTIONS: Const.OPTIONS,
-			NICKNAME_LIMIT: GLOBAL.NICKNAME_LIMIT,
-			KO_INJEONG: Const.KO_INJEONG,
-			EN_INJEONG: Const.EN_INJEONG,
-			KO_THEME: Const.KO_THEME,
-			EN_THEME: Const.EN_THEME,
-			IJP_EXCEPT: Const.IJP_EXCEPT,
-			ogImage: "https://kkutu.delzb.app/img/kkutu/logo.png",
-			ogURL: "https://kkutu.delzb.app/",
-			ogTitle: "글자로 놀자! 끄투 온라인",
-			ogDescription: "끝말잇기가 이렇게 박진감 넘치는 게임이었다니!"
-				});
-			}
-		});
-
-Server.get("/v3", function(req, res){
-	var server = req.query.server;
-	
-	//볕뉘 수정 구문삭제(220~229, 240)
-	DB.session.findOne([ '_id', req.session.id ]).on(function($ses){
-		// var sid = (($ses || {}).profile || {}).sid || "NULL";
-		if(global.isPublic){
-			onFinish($ses);
-			// DB.jjo_session.findOne([ '_id', sid ]).limit([ 'profile', true ]).on(onFinish);
-		}else{
-			if($ses) $ses.profile.sid = $ses._id;
-			onFinish($ses);
-		}
-	});
-	function onFinish($doc){
-		var id = req.session.id;
-
-		if($doc){
-			req.session.profile = $doc.profile;
-			id = $doc.profile.sid;
-		}else{
-			delete req.session.profile;
-		}
-		page(req, res, "v3", {
-			_page: "kkutu",
-			_id: id,
-			PORT: Const.MAIN_PORTS[server],
-			ROOM_PORT: Const.ROOM_PORTS[server],
-			HOST: req.hostname,
-			PROTOCOL: Const.IS_SECURED || Const.WAF ? "wss" : "ws",
-			TEST: req.query.test,
-			MOREMI_PART: Const.MOREMI_PART,
-			AVAIL_EQUIP: Const.AVAIL_EQUIP,
-			CATEGORIES: Const.CATEGORIES,
-			GROUPS: Const.GROUPS,
-			MODE: Const.GAME_TYPE,
-			RULE: Const.RULE,
-			OPTIONS: Const.OPTIONS,
-			NICKNAME_LIMIT: GLOBAL.NICKNAME_LIMIT,
-			KO_INJEONG: Const.KO_INJEONG,
-			EN_INJEONG: Const.EN_INJEONG,
-			KO_THEME: Const.KO_THEME,
-			EN_THEME: Const.EN_THEME,
-			IJP_EXCEPT: Const.IJP_EXCEPT,
-			ogImage: "https://kkutu.delzb.app/img/kkutu/logo.png",
-			ogURL: "https://kkutu.delzb.app/",
-			ogTitle: "글자로 놀자! 끄투 온라인",
-			ogDescription: "끝말잇기가 이렇게 박진감 넘치는 게임이었다니!"
-				});
-			}
-		});
-
 
 // POST
 Server.post("/profile", function(req, res){
@@ -580,7 +468,6 @@ Server.post("/cf", function(req, res){
 		});
 	});
 	});
-	// res.send(getCFRewards(req.params.word, Number(req.query.l || 0)));
 });
 Server.get("/dict/:word", function(req, res){
     var word = req.params.word;

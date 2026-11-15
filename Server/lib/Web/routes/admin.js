@@ -21,6 +21,7 @@ var MainDB	 = require("../db");
 var GLOBAL	 = require("../../sub/global.json");
 var JLog	 = require("../../sub/jjlog");
 var Lizard	 = require("../../sub/lizard.js");
+var isInternalIp = require("../../sub/webinit").isInternalIp;
 
 exports.run = function(Server, page){
 
@@ -29,12 +30,6 @@ Server.get("/gwalli", function(req, res){
 	
 	req.session.admin = true;
 	page(req, res, "gwalli");
-});
-Server.get("/gwalliv2", function(req, res){
-	if(!checkAdmin(req, res)) return;
-	
-	req.session.admin = true;
-	page(req, res, "gwalliv2");
 });
 Server.get("/gwalli/injeong", function(req, res){
 	if(!checkAdmin(req, res)) return;
@@ -172,7 +167,6 @@ Server.post("/gwalli/injeong", function(req, res){
 		}else{
 			MainDB.kkutu_injeong.update([ '_id', v._origin ]).set([ 'theme', "~" ]).on();
 		}
-		// MainDB.kkutu_injeong.remove([ '_id', v._origin ]).on();
 	});
 	res.sendStatus(200);
 });
@@ -314,6 +308,9 @@ function checkAdmin(req, res){
 			req.session.admin = false;
 			return res.send({ error: 400 }), false;
 		}
+	}else if(!isInternalIp(req.ip)){
+		// In private (dev) mode without login, restrict admin features to internal networks to prevent exposure if deployed without pub.txt.
+		return res.status(403).send("The admin page is only allowed from the internal network."), false;
 	}
 	return true;
 }

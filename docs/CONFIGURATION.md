@@ -9,8 +9,6 @@ Templates ship in the repository.
 
 | File | Tracked in git | Purpose |
 |------|:--------------:|---------|
-| `settings.json` (repo root) | ✅ | High-level launcher settings (server name, CPU counts) |
-| `language.json` (repo root) | ✅ | Available UI languages |
 | `Server/lib/sub/global.json` | ❌ | Main runtime config (ports, DB, admins, webhook, …) |
 | `Server/lib/sub/auth.json`   | ❌ | OAuth client IDs / secrets per provider |
 | SSL files (`Server/*.crt`, `*.key`, `fullchain.pem`) | ❌ | TLS material when `IS_SECURED`/`WAF` is on |
@@ -18,28 +16,6 @@ Templates ship in the repository.
 > The keys documented below are the ones actually read by the code. Because the
 > JSON files are not committed, treat the structure here as the source of truth
 > and copy from the in-repo templates where they exist.
-
----
-
-## `settings.json` (repo root)
-
-Consumed by the Electron launcher and the start scripts.
-
-```json
-{
-    "server-name": "DE LZB KKuTu",
-    "web-num-cpu": 1,
-    "game-num-cpu": 1,
-    "game-num-inst": 1
-}
-```
-
-| Key | Meaning |
-|-----|---------|
-| `server-name`   | Display name (also overridable via `KKT_SV_NAME` env var) |
-| `web-num-cpu`   | Web cluster worker count |
-| `game-num-cpu`  | Game cluster worker count (slaves per instance) |
-| `game-num-inst` | Number of game-server instances |
 
 ---
 
@@ -79,18 +55,16 @@ The core runtime config, loaded by `lib/const.js`, `lib/Web/db.js`,
 | `PG_PORT` | number | PostgreSQL port |
 | `PG_DATABASE` | string | PostgreSQL database name |
 
-> Redis is connected with default `redis.createClient()` settings (no config
-> keys). If Redis is unavailable the server logs a warning and runs in
-> "no-redis mode".
+> Redis is connected with `redis.createClient(process.env.REDIS_URL)` (no config
+> keys). **Redis is required**: it stores web sessions, rankings and the
+> generated session secret. The servers wait for Redis before they start.
 
 ### Gameplay / portal
 
 | Key | Type | Meaning |
 |-----|------|---------|
 | `NICKNAME_LIMIT` | object | `{ "TERM": <days between nickname changes, 0 = no limit>, "REGEX": [ "<pattern of forbidden characters>", "<flags>" ] }`. Checked by the client and by `routes/major.js` (`/profile`) |
-| `SESSION_SECRET` | string | Secret used to sign the web session cookie. **Set this to a long random string** (or use the `KKT_SESSION_SECRET` env var); the fallback `kkutu` is public |
-| `SEASON` | any | Current season marker (`sub/webinit.js`) |
-| `SEASON_PRE` | any | Pre-season marker (`sub/webinit.js`) |
+| `SESSION_SECRET` | string | Secret used to sign the web session cookie (the `KKT_SESSION_SECRET` env var takes precedence). If it is empty or left at a published placeholder value, a random secret is generated once and kept in Redis (`KKuTu_SessionSecret`) so every web worker shares it |
 | `KKUTUHOT_PATH` | string | Path to the hot-words data file (`routes/admin.js`, see `Server/data/kkutuhot.json`) |
 
 ### Anti-abuse / auto-ban
@@ -156,7 +130,7 @@ Holds OAuth credentials, keyed by provider. Each provider file under
 
 Supported providers (one file each in `lib/Web/auth/`): **discord, google,
 github, naver, kakao, facebook, instagram, twitch, twitter, spotify, line**
-(plus `daldalso`, currently disabled via the `.not.js` suffix).
+A provider whose `clientID` (or `consumerKey`) is empty is skipped.
 
 ```json
 {
@@ -178,7 +152,7 @@ Notes:
 - `kakao` and `twitter` use a subset of the fields (e.g. Kakao needs only
   `clientID` + `callbackURL`; Twitter uses `callbackURL` with consumer
   key/secret per the strategy).
-- To add a new provider, copy `lib/Web/auth/example.js`, wire up the
+- To add a new provider, copy an existing `lib/Web/auth/auth_*.js`, wire up the
   `passport-*` strategy, and add the matching block to `auth.json`. See
   [ARCHITECTURE.md §6](./ARCHITECTURE.md#6-authentication).
 
@@ -188,7 +162,9 @@ Notes:
 
 | Variable | Set by | Meaning |
 |----------|--------|---------|
-| `KKT_SV_NAME` | start script / shell | Server display name (fallback for `settings.json`) |
+| `KKT_SV_NAME` | start script / shell | Server display name, prefixed to page titles |
+| `KKT_SESSION_SECRET` | shell | Session cookie secret; overrides `SESSION_SECRET` |
+| `REDIS_URL` | shell / compose | Redis address (default `redis://127.0.0.1:6379`) |
 | `KKUTU_PORT` | game `cluster.js` | Port for a forked game worker |
 | `CHANNEL` | game `cluster.js` | Channel number for a slave |
 | `WS_KEY` | web `cluster.js` | Identifier for a web worker's game-server clients |
