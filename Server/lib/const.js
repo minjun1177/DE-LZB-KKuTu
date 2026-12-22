@@ -55,7 +55,8 @@ exports.OPTIONS = {
 	'sht': { name: "Short" },
 	'ggu': { name: "GganGganunknown" },
 	'nam': { name: "Nicknam"},
-	'muu': { name: "Muuu" }
+	'muu': { name: "Muuu" },
+	'hyt': { name: "HanYungTa"}
 }; // 특수규칙 옵션
 exports.MOREMI_PART = [ 'back', 'eye', 'mouth', 'shoes', 'clothes', 'head', 'lhand', 'rhand', 'front' ];
 exports.CATEGORIES = [ "all", "spec", "skin", "badge", "head", "eye", "mouth", "clothes", "hs", "back" ];
@@ -90,7 +91,7 @@ exports.RULE = { // 규칙
 */
 	'EKT': { lang: "en",
 		rule: "Classic",
-		opts: [ "man", "ext", "mis", "unk", "wcw", "wpn", "onl", "ons", "nni" ],
+		opts: [ "man", "ext", "mis", "unk", "wcw", "wpn", "onl", "ons", "nni", "hyt" ],
 		time: 1,
 		ai: true,
 		big: false,
@@ -98,7 +99,7 @@ exports.RULE = { // 규칙
 	},
 	'ESH': { lang: "en",
 		rule: "Classic",
-		opts: [ "ext", "mis", "unk", "wcw", "wpn", "onl", "ons", "nni" ],
+		opts: [ "ext", "mis", "unk", "wcw", "wpn", "onl", "ons", "nni", "hyt" ],
 		time: 1,
 		ai: true,
 		big: false,
@@ -106,7 +107,7 @@ exports.RULE = { // 규칙
 	},
 	'KKT': { lang: "ko",
 		rule: "Classic",
-		opts: [ "man", "ext", "mis", "loa", "str", "k32", "unk", "ezm", "wcw", "wpn", "nni", "ggu", "nam", "muu" ],
+		opts: [ "man", "ext", "mis", "loa", "str", "k32", "unk", "ezm", "wcw", "wpn", "nni", "ggu", "nam", "muu", "hyt" ],
 		time: 1,
 		ai: true,
 		big: false,
@@ -114,7 +115,7 @@ exports.RULE = { // 규칙
 	},
 	'KSH': { lang: "ko",
 		rule: "Classic",
-		opts: [ "man", "ext", "mis", "loa", "str", "unk", "ezm", "wcw", "wpn", "onl", "ons", "nni", "ggu", "nam", "muu" ],
+		opts: [ "man", "ext", "mis", "loa", "str", "unk", "ezm", "wcw", "wpn", "onl", "ons", "nni", "ggu", "nam", "muu", "hyt" ],
 		time: 1,
 		ai: true,
 		big: false,
@@ -154,7 +155,7 @@ exports.RULE = { // 규칙
 	},
 	'KAP': { lang: "ko",
 		rule: "Classic",
-		opts: [ "man", "ext", "mis", "loa", "str", "unk", "ezm", "wcw", "wpn", "onl", "ons", "nni", "ggu", "nam", "muu" ],
+		opts: [ "man", "ext", "mis", "loa", "str", "unk", "ezm", "wcw", "wpn", "onl", "ons", "nni", "ggu", "nam", "muu", "hyt" ],
 		time: 1,
 		ai: true,
 		big: false,

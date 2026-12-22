@@ -378,6 +378,8 @@
 		"explNicknam": "이 서버 유저 닉네임을 허용합니다.",
 		"optMuuu": "머",
 		"explMuuu": "'머'를 '대'로, '대'를 '머'로 바꿔 입력합니다.",
+		"optHanYungTa": "한영타",
+		"explHanYungTa": "한/영 전환 없이 친 글자를 바꿔 입력합니다. (예: rksk → 가나)",
 		"hidden": "(미공개)",
 		"pickInjeong": "주제 선택",
 		"explInjPick": "게임에서 사용할 주제를 선택하세요.",

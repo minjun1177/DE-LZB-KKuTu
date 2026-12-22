@@ -51,6 +51,19 @@ const HANGUL_SUNGUI = ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ", "ㅅ", "ㅇ", "
 const EN_PHONETIC = { "alpha":"a", "bravo":"b", "charlie":"c", "delta":"d", "echo":"e", "foxtrot":"f", "golf":"g", "hotel":"h", "india":"i", "juliett":"j", "kilo":"k", "lima":"l", "mike":"m", "november":"n", "oscar":"o", "papa":"p", "quebec":"q", "romeo":"r", "sierra":"s", "tango":"t", "uniform":"u", "victor":"v", "whiskey":"w", "x-ray":"x", "yankee":"y", "zulu":"z" };
 const KO_PHONETIC = { "기러기":"ㄱ", "나포리":"ㄴ", "도라지":"ㄷ", "로오마":"ㄹ", "미나리":"ㅁ", "바가지":"ㅂ", "서울":"ㅅ", "잉어":"ㅇ", "지게":"ㅈ", "치마":"ㅊ", "키다리":"ㅋ", "통신":"ㅌ", "파고다":"ㅍ", "한강":"ㅎ", "아버지":"ㅏ", "야자수":"ㅑ", "어머니":"ㅓ", "연못":"ㅕ", "오징어":"ㅗ", "요지경":"ㅛ", "우편":"ㅜ", "유달산":"ㅠ", "은방울":"ㅡ", "이순신":"ㅣ", "앵무새":"ㅐ", "엑스레이":"ㅔ" };
 
+const KEYBOARD_EN_TO_KO = { "q":"ㅂ", "w":"ㅈ", "e":"ㄷ", "r":"ㄱ", "t":"ㅅ", "y":"ㅛ", "u":"ㅕ", "i":"ㅑ", "o":"ㅐ", "p":"ㅔ", "a":"ㅁ", "s":"ㄴ", "d":"ㅇ", "f":"ㄹ", "g":"ㅎ", "h":"ㅗ", "j":"ㅓ", "k":"ㅏ", "l":"ㅣ", "z":"ㅋ", "x":"ㅌ", "c":"ㅊ", "v":"ㅍ", "b":"ㅠ", "n":"ㅜ", "m":"ㅡ", "Q":"ㅃ", "W":"ㅉ", "E":"ㄸ", "R":"ㄲ", "T":"ㅆ", "O":"ㅒ", "P":"ㅖ" };
+const KEYBOARD_KO_TO_EN = {}; 
+for(const key in KEYBOARD_EN_TO_KO) KEYBOARD_KO_TO_EN[KEYBOARD_EN_TO_KO[key]] = key;
+for(const combine of [ HANGUL_MEDIAL_COMBINE, HANGUL_FINAL_COMBINE ]){
+	for(const pair in combine){
+		if(KEYBOARD_KO_TO_EN[combine[pair]]) continue; 
+		KEYBOARD_KO_TO_EN[combine[pair]] = KEYBOARD_KO_TO_EN[pair[0]] + KEYBOARD_KO_TO_EN[pair[1]];
+	}
+}
+const HANGUL_INITIALS = Object.keys(HANGUL_INITIAL_INDEX);
+const HANGUL_MEDIALS = Object.keys(HANGUL_MEDIAL_INDEX);
+const HANGUL_FINALS = Object.keys(HANGUL_FINAL_INDEX);
+
 var ONLYLONG_MIN = 7 // onlylong
 var ONLYSHORT_MAX = 5 // onlyshort
 
@@ -274,6 +287,17 @@ exports.submit = function(client, text){
 	}else if(my.rule.lang == "ko"){
 		composedText = composeHangulInput(text);
 		if(composedText) text = composedText;
+	}
+	
+	if(my.opts.hanyungta && !client.robot){
+		// convert to ko or en
+		if(my.rule.lang == "ko"){
+			const keyDecoded = text.split('').map(char => KEYBOARD_EN_TO_KO[char] || KEYBOARD_EN_TO_KO[char.toLowerCase()] || char).join('');
+			composedText = composeHangulInput(keyDecoded);
+			text = composedText || keyDecoded;
+		}else{
+			text = decodeHangulKeystrokes(text);
+		}
 	}
 
 	if(my.opts.muuu && !client.robot){
@@ -869,6 +893,16 @@ function decodePhoneticInput(input, map){ // LZB - Added Phonetic
 	}
 
 	return output || null;
+}
+function decodeHangulKeystrokes(input){ 
+	return Array.from(input).map(function(char){
+		var k = char.charCodeAt(0) - 0xAC00;
+
+		if(k < 0 || k > 11171) return KEYBOARD_KO_TO_EN[char] || char;
+		return KEYBOARD_KO_TO_EN[HANGUL_INITIALS[Math.floor(k / 588)]]
+			+ KEYBOARD_KO_TO_EN[HANGUL_MEDIALS[Math.floor(k / 28) % 21]]
+			+ (KEYBOARD_KO_TO_EN[HANGUL_FINALS[k % 28]] || "");
+	}).join('');
 }
 function composeHangulInput(input){
 	var parts;

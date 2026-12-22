@@ -387,6 +387,8 @@
 		"explGganGganunknown": "Allows only completed words among non-dictionary words.",
 		"optMuuu": "Muu",
 		"explMuuu": "Replace '머' with '대' and '대' with '머'.",
+		"optHanYungTa": "Ko/En Keys",
+		"explHanYungTa": "Converts text typed in the wrong Korean/English keyboard mode. (e.g. rksk → 가나)",
 		"hidden": "(Hidden)",
 		"pickInjeong": "Select Topic",
 		"explInjPick": "Select topics to use in the game.",
