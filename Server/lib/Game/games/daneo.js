@@ -18,6 +18,7 @@
 
 var Const = require('../../const');
 var Lizard = require('../../sub/lizard');
+var Input = require('./_input');
 var DB;
 var DIC;
 
@@ -166,6 +167,7 @@ exports.submit = function(client, text, data){
 		composedText = composeHangulInput(text);
 		if(composedText) text = composedText;
 	}
+	if(!client.robot) text = Input.convertInput(text, my.rule.lang, my.opts);
 
 	var textlength = text.length
 

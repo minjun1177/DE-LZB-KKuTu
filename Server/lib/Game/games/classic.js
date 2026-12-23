@@ -18,6 +18,7 @@
 
 var Const = require('../../const');
 var Lizard = require('../../sub/lizard');
+var Input = require('./_input');
 var DB;
 var DIC;
 
@@ -39,30 +40,11 @@ const RIEUL_TO_IEUNG = [4451, 4455, 4456, 4461, 4466, 4469]; // ㄹ->ㅇ 변환 
 const NIEUN_TO_IEUNG = [4455, 4461, 4466, 4469]; // ㄴ->ㅇ 변환 가능한 자음
 const KO_MORSE = {".-..":"ㄱ", "..-.":"ㄴ", "-...":"ㄷ", "...-":"ㄹ", "--":"ㅁ", ".--":"ㅂ", "--.":"ㅅ", "-.-":"ㅇ", ".--.":"ㅈ", "-.-.":"ㅊ", "-..-":"ㅋ", "--..":"ㅌ", "---":"ㅍ", ".---":"ㅎ", ".":"ㅏ", "..":"ㅑ", "-":"ㅓ", "...":"ㅕ", ".-":"ㅗ", "-.":"ㅛ", "....":"ㅜ", ".-.":"ㅠ", "-..":"ㅡ", "..-":"ㅣ", "--.-":"ㅐ", "-.--":"ㅔ" };
 const EN_MORSE = { ".-": "a", "-...": "b", "-.-.": "c", "-..": "d", ".": "e", "..-.": "f", "--.": "g", "....": "h", "..": "i", ".---": "j", "-.-": "k", ".-..": "l", "--": "m", "-.": "n", "---": "o", ".--.": "p", "--.-": "q", ".-.": "r", "...": "s", "-": "t", "..-": "u", "...-": "v", ".--": "w", "-..-": "x", "-.--": "y", "--..": "z" };
-const HANGUL_INITIAL_INDEX = { "ㄱ":0, "ㄲ":1, "ㄴ":2, "ㄷ":3, "ㄸ":4, "ㄹ":5, "ㅁ":6, "ㅂ":7, "ㅃ":8, "ㅅ":9, "ㅆ":10, "ㅇ":11, "ㅈ":12, "ㅉ":13, "ㅊ":14, "ㅋ":15, "ㅌ":16, "ㅍ":17, "ㅎ":18 };
-const HANGUL_INITIAL_COMBINE = { "ㄱㄱ":"ㄲ", "ㄷㄷ":"ㄸ", "ㅂㅂ":"ㅃ", "ㅅㅅ":"ㅆ", "ㅈㅈ":"ㅉ" };
-const HANGUL_MEDIAL_INDEX = { "ㅏ":0, "ㅐ":1, "ㅑ":2, "ㅒ":3, "ㅓ":4, "ㅔ":5, "ㅕ":6, "ㅖ":7, "ㅗ":8, "ㅘ":9, "ㅙ":10, "ㅚ":11, "ㅛ":12, "ㅜ":13, "ㅝ":14, "ㅞ":15, "ㅟ":16, "ㅠ":17, "ㅡ":18, "ㅢ":19, "ㅣ":20 };
-const HANGUL_MEDIAL_COMBINE = { "ㅗㅏ":"ㅘ", "ㅗㅐ":"ㅙ", "ㅗㅣ":"ㅚ", "ㅜㅓ":"ㅝ", "ㅜㅔ":"ㅞ", "ㅜㅣ":"ㅟ", "ㅡㅣ":"ㅢ" };
-const HANGUL_FINAL_INDEX = { "":0, "ㄱ":1, "ㄲ":2, "ㄳ":3, "ㄴ":4, "ㄵ":5, "ㄶ":6, "ㄷ":7, "ㄹ":8, "ㄺ":9, "ㄻ":10, "ㄼ":11, "ㄽ":12, "ㄾ":13, "ㄿ":14, "ㅀ":15, "ㅁ":16, "ㅂ":17, "ㅄ":18, "ㅅ":19, "ㅆ":20, "ㅇ":21, "ㅈ":22, "ㅊ":23, "ㅋ":24, "ㅌ":25, "ㅍ":26, "ㅎ":27 };
-const HANGUL_FINAL_COMBINE = { "ㄱㅅ":"ㄳ", "ㄴㅈ":"ㄵ", "ㄴㅎ":"ㄶ", "ㄹㄱ":"ㄺ", "ㄹㅁ":"ㄻ", "ㄹㅂ":"ㄼ", "ㄹㅅ":"ㄽ", "ㄹㅌ":"ㄾ", "ㄹㅍ":"ㄿ", "ㄹㅎ":"ㅀ", "ㅂㅅ":"ㅄ", "ㄱㄱ":"ㄲ", "ㅅㅅ":"ㅆ" };
 
 const HANGUL_SUNGUI = ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ", "ㅅ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ", "ㅏ", "ㅑ", "ㅓ", "ㅕ", "ㅗ", "ㅛ", "ㅜ", "ㅠ", "ㅡ", "ㅣ", "ㄲ", "ㄸ", "ㅃ", "ㅆ", "ㅉ", "ㅐ", "ㅒ", "ㅔ", "ㅖ", "ㅘ", "ㅙ", "ㅚ", "ㅝ", "ㅞ", "ㅟ", "ㅢ", "ㄳ", "ㄵ", "ㄶ", "ㄺ", "ㄻ", "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ", "ㅄ"];
 
 const EN_PHONETIC = { "alpha":"a", "bravo":"b", "charlie":"c", "delta":"d", "echo":"e", "foxtrot":"f", "golf":"g", "hotel":"h", "india":"i", "juliett":"j", "kilo":"k", "lima":"l", "mike":"m", "november":"n", "oscar":"o", "papa":"p", "quebec":"q", "romeo":"r", "sierra":"s", "tango":"t", "uniform":"u", "victor":"v", "whiskey":"w", "x-ray":"x", "yankee":"y", "zulu":"z" };
 const KO_PHONETIC = { "기러기":"ㄱ", "나포리":"ㄴ", "도라지":"ㄷ", "로오마":"ㄹ", "미나리":"ㅁ", "바가지":"ㅂ", "서울":"ㅅ", "잉어":"ㅇ", "지게":"ㅈ", "치마":"ㅊ", "키다리":"ㅋ", "통신":"ㅌ", "파고다":"ㅍ", "한강":"ㅎ", "아버지":"ㅏ", "야자수":"ㅑ", "어머니":"ㅓ", "연못":"ㅕ", "오징어":"ㅗ", "요지경":"ㅛ", "우편":"ㅜ", "유달산":"ㅠ", "은방울":"ㅡ", "이순신":"ㅣ", "앵무새":"ㅐ", "엑스레이":"ㅔ" };
-
-const KEYBOARD_EN_TO_KO = { "q":"ㅂ", "w":"ㅈ", "e":"ㄷ", "r":"ㄱ", "t":"ㅅ", "y":"ㅛ", "u":"ㅕ", "i":"ㅑ", "o":"ㅐ", "p":"ㅔ", "a":"ㅁ", "s":"ㄴ", "d":"ㅇ", "f":"ㄹ", "g":"ㅎ", "h":"ㅗ", "j":"ㅓ", "k":"ㅏ", "l":"ㅣ", "z":"ㅋ", "x":"ㅌ", "c":"ㅊ", "v":"ㅍ", "b":"ㅠ", "n":"ㅜ", "m":"ㅡ", "Q":"ㅃ", "W":"ㅉ", "E":"ㄸ", "R":"ㄲ", "T":"ㅆ", "O":"ㅒ", "P":"ㅖ" };
-const KEYBOARD_KO_TO_EN = {}; 
-for(const key in KEYBOARD_EN_TO_KO) KEYBOARD_KO_TO_EN[KEYBOARD_EN_TO_KO[key]] = key;
-for(const combine of [ HANGUL_MEDIAL_COMBINE, HANGUL_FINAL_COMBINE ]){
-	for(const pair in combine){
-		if(KEYBOARD_KO_TO_EN[combine[pair]]) continue; 
-		KEYBOARD_KO_TO_EN[combine[pair]] = KEYBOARD_KO_TO_EN[pair[0]] + KEYBOARD_KO_TO_EN[pair[1]];
-	}
-}
-const HANGUL_INITIALS = Object.keys(HANGUL_INITIAL_INDEX);
-const HANGUL_MEDIALS = Object.keys(HANGUL_MEDIAL_INDEX);
-const HANGUL_FINALS = Object.keys(HANGUL_FINAL_INDEX);
 
 var ONLYLONG_MIN = 7 // onlylong
 var ONLYSHORT_MAX = 5 // onlyshort
@@ -264,7 +246,7 @@ exports.submit = function(client, text){
 		var phoneticDecoded = decodePhoneticInput(text, my.rule.lang == "ko" ? KO_PHONETIC : EN_PHONETIC);
 		if(!phoneticDecoded) return client.publish('turnError', { code: 459, value: escapeHTML(originalText) }, true);
 		if(my.rule.lang == "ko") {
-			var composed = composeHangulInput(phoneticDecoded);
+			var composed = Input.composeHangulInput(phoneticDecoded);
 			if(composed) text = composed;
 			else text = phoneticDecoded;
 		}
@@ -277,7 +259,7 @@ exports.submit = function(client, text){
 		morseDecoded = decodeMorseInput(text, morseMap);
 		if(morseDecoded){
 			if(my.rule.lang == "ko"){
-				composedText = composeHangulInput(morseDecoded);
+				composedText = Input.composeHangulInput(morseDecoded);
 				text = composedText || morseDecoded;
 			}else{
 				text = morseDecoded;
@@ -285,31 +267,11 @@ exports.submit = function(client, text){
 		}
 		else if(!client.robot) return client.publish('turnError', { code: 488, value: escapeHTML(originalText) }, true);
 	}else if(my.rule.lang == "ko"){
-		composedText = composeHangulInput(text);
+		composedText = Input.composeHangulInput(text);
 		if(composedText) text = composedText;
 	}
 	
-	if(my.opts.hanyungta && !client.robot){
-		// convert to ko or en
-		if(my.rule.lang == "ko"){
-			const keyDecoded = text.split('').map(char => KEYBOARD_EN_TO_KO[char] || KEYBOARD_EN_TO_KO[char.toLowerCase()] || char).join('');
-			composedText = composeHangulInput(keyDecoded);
-			text = composedText || keyDecoded;
-		}else{
-			text = decodeHangulKeystrokes(text);
-		}
-	}
-
-	if(my.opts.muuu && !client.robot){
-		/**
-		 * 머 to 대
-		 * 대 to 머
-		 */
-		text = text.replace(/[머대]/g, function(match) {
-			if (match === '머') return '대';
-			if (match === '대') return '머';
-		});
-	}
+	if(!client.robot) text = Input.convertInput(text, my.rule.lang, my.opts);
 
 	var textlength = text.length;
 
@@ -893,96 +855,6 @@ function decodePhoneticInput(input, map){ // LZB - Added Phonetic
 	}
 
 	return output || null;
-}
-function decodeHangulKeystrokes(input){ 
-	return Array.from(input).map(function(char){
-		var k = char.charCodeAt(0) - 0xAC00;
-
-		if(k < 0 || k > 11171) return KEYBOARD_KO_TO_EN[char] || char;
-		return KEYBOARD_KO_TO_EN[HANGUL_INITIALS[Math.floor(k / 588)]]
-			+ KEYBOARD_KO_TO_EN[HANGUL_MEDIALS[Math.floor(k / 28) % 21]]
-			+ (KEYBOARD_KO_TO_EN[HANGUL_FINALS[k % 28]] || "");
-	}).join('');
-}
-function composeHangulInput(input){
-	var parts;
-	var out = "";
-	var i;
-
-	if(typeof input !== "string") return input;
-	parts = input.split("/");
-	for(i=0; i<parts.length; i++) out += composeHangulChunk(parts[i].trim());
-
-	return out;
-}
-function composeHangulChunk(input){
-	var chars;
-	var out = "";
-	var i = 0;
-	var initial, medialRes, finalRes;
-	var lead, leadPair, leadStep, vowel, tail;
-
-	chars = Array.from(input);
-
-	while(i < chars.length){
-		lead = chars[i];
-		leadPair = HANGUL_INITIAL_COMBINE[lead + (chars[i + 1] || "")];
-		leadStep = (leadPair && HANGUL_MEDIAL_INDEX[chars[i + 2]] !== undefined) ? 2 : 1;
-		if(leadStep === 2) lead = leadPair;
-		initial = HANGUL_INITIAL_INDEX[lead];
-		if(initial === undefined){
-			out += lead;
-			i++;
-			continue;
-		}
-
-		medialRes = readMedial(chars, i + leadStep);
-		if(!medialRes){
-			out += lead;
-			i += leadStep;
-			continue;
-		}
-
-		vowel = medialRes.medial;
-		finalRes = readFinal(chars, medialRes.next);
-		tail = finalRes ? finalRes.final : "";
-		out += String.fromCharCode(0xAC00 + (initial * 21 + HANGUL_MEDIAL_INDEX[vowel]) * 28 + HANGUL_FINAL_INDEX[tail]);
-		i = finalRes ? finalRes.next : medialRes.next;
-	}
-
-	return out;
-}
-function readMedial(chars, index){
-	var first = chars[index];
-	var second = chars[index + 1];
-	var combined;
-
-	if(first == null) return null;
-	if(HANGUL_MEDIAL_INDEX[first] === undefined) return null;
-
-	if(second != null){
-		combined = HANGUL_MEDIAL_COMBINE[first + second];
-		if(combined) return { medial: combined, next: index + 2 };
-	}
-	return { medial: first, next: index + 1 };
-}
-function readFinal(chars, index){
-	var first = chars[index];
-	var second = chars[index + 1];
-	var cluster;
-
-	if(first == null) return null;
-	if(HANGUL_FINAL_INDEX[first] === undefined || HANGUL_FINAL_INDEX[first] === 0) return null;
-
-	if(second != null){
-		cluster = HANGUL_FINAL_COMBINE[first + second];
-		if(cluster && HANGUL_FINAL_INDEX[cluster] !== undefined && HANGUL_MEDIAL_INDEX[chars[index + 2]] === undefined){
-			return { final: cluster, next: index + 2 };
-		}
-	}
-
-	if(HANGUL_MEDIAL_INDEX[second] !== undefined) return null;
-	return { final: first, next: index + 1 };
 }
 function escapeHTML(str) {
     return (str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");

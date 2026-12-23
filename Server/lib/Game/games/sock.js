@@ -18,6 +18,7 @@
 
 var Const = require('../../const');
 var Lizard = require('../../sub/lizard');
+var Input = require('./_input');
 var DB;
 var DIC;
 const KO_MORSE = {".-..":"ㄱ", "..-.":"ㄴ", "-...":"ㄷ", "...-":"ㄹ", "--":"ㅁ", ".--":"ㅂ", "--.":"ㅅ", "-.-":"ㅇ", ".--.":"ㅈ", "-.-.":"ㅊ", "-..-":"ㅋ", "--..":"ㅌ", "---":"ㅍ", ".---":"ㅎ", ".":"ㅏ", "..":"ㅑ", "-":"ㅓ", "...":"ㅕ", ".-":"ㅗ", "-.":"ㅛ", "....":"ㅜ", ".-.":"ㅠ", "-..":"ㅡ", "..-":"ㅣ", "--.-":"ㅐ", "-.--":"ㅔ" };
@@ -116,11 +117,13 @@ exports.submit = function(client, text, data){
 	var morseDecoded;
 	var morseMap;
 	var composedText;
+	var chatText;
+	var minLength = my.opts.no2 ? 3 : 2;
 
 	if(!my.game.words) return;
 	if(!text) return;
 	if(!play) return client.chat(text);
-	if(text.length < (my.opts.no2 ? 3 : 2)){
+	if(!my.opts.hanyungta && text.length < minLength){ // 한영타는 글자 수가 달라지므로 바꾼 뒤에 검사한다.
 		return client.chat(text);
 	}
 	if(my.opts.phonetic && !my.opts.morse && !client.robot){ // LZB - Added Phonetic
@@ -151,17 +154,27 @@ exports.submit = function(client, text, data){
 		composedText = composeHangulInput(text);
 		if(composedText) text = composedText;
 	}
+	chatText = text; // 단어가 아닌 입력은 바꾸기 전의 글로 채팅한다.
+	if(!client.robot) text = Input.convertInput(text, my.rule.lang, my.opts);
+	if(my.opts.hanyungta && text.length < minLength) return client.chat(chatText);
 
 	var textlength = text.length
 
 	if(my.game.words.indexOf(text) != -1){
-		return client.chat(text);
+		return client.chat(chatText);
 	}
-	if(my.opts.onlylong) if(textlength < ONLYLONG_MIN && !client.robot) return client.chat(escapeHTML(text)); // onlylong
+	if(my.opts.onlylong) if(textlength < ONLYLONG_MIN && !client.robot) return client.chat(escapeHTML(chatText)); // onlylong
 	if(my.opts.onlyshort && !my.opts.onlylong) if(textlength > ONLYSHORT_MAX && !client.robot) return client.publish('turnError', { code: 411, value: escapeHTML(originalText) }, true); // onlyshort
 
 
 	DB.kkutu[my.rule.lang].findOne([ '_id', text ]).limit([ '_id', true ], [ 'flag', true ]).on(function($doc){
+		if(!$doc && my.opts.nicknam){
+			DB.users.findOne([ 'nickname', text ]).limit([ 'nickname', true ]).on(function($user){
+				checkWord($user && $user.nickname ? { _id: text, _nickname: true } : null);
+			});
+		}else checkWord($doc);
+	});
+	function checkWord($doc){
 		if(!my.game.board) return;
 		
 		var newBoard = my.game.board;
@@ -169,7 +182,7 @@ exports.submit = function(client, text, data){
 		var wl;
 		
 		if($doc){
-			if(my.opts.nonoinjeong && !($doc.flag & Const.KOR_FLAG.INJEONG)){
+			if(my.opts.nonoinjeong && !$doc._nickname && !($doc.flag & Const.KOR_FLAG.INJEONG)){
 				client.publish('turnError', { code: 412, value: escapeHTML(text) }, true);
 				return;
 			}
@@ -177,7 +190,7 @@ exports.submit = function(client, text, data){
 			for(i in wl){
 				newBoard = newBoard.replace(wl[i], "");
 				if(newBoard == _newBoard){ // 그런 글자가 없다.
-					client.chat(text);
+					client.chat(chatText);
 					return;
 				}
 				_newBoard = newBoard;
@@ -194,9 +207,9 @@ exports.submit = function(client, text, data){
 			}, true);
 			client.invokeWordPiece(text, 1.1);
 		}else{
-			client.chat(text);
+			client.chat(chatText);
 		}
-	});
+	}
 	/*if((i = my.game.words.indexOf(text)) != -1){
 		score = my.getScore(text);
 		my.game.words.splice(i, 1);

@@ -18,6 +18,7 @@
 
 var Const = require('../../const');
 var Lizard = require('../../sub/lizard');
+var Input = require('./_input');
 var DB;
 var DIC;
 
@@ -139,6 +140,7 @@ exports.submit = function(client, text){
 	var morseDecoded;
 	var morseMap;
 	var composedText;
+	var chatText;
 
 	if(!my.game.winner) return;
 	if(my.opts.phonetic && !my.opts.morse && !client.robot){ // LZB - Added Phonetic
@@ -167,6 +169,8 @@ exports.submit = function(client, text){
 		composedText = composeHangulInput(text);
 		if(composedText) text = composedText;
 	}
+	chatText = text; // 정답이 아닌 입력은 바꾸기 전의 글로 채팅한다.
+	if(!client.robot) text = Input.convertInput(text, my.rule.lang, my.opts);
 
 	if(my.game.winner.indexOf(client.id) == -1
 		&& text == $ans._id
@@ -200,14 +204,14 @@ exports.submit = function(client, text){
 		while(my.game.meaned < my.game.hint.length){
 			turnHint.call(my);
 		}
-	}else if(play && !gu && (text == "gg" || text == "ㅈㅈ")){
+	}else if(play && !gu && (chatText == "gg" || text == "ㅈㅈ")){
 		my.game.giveup.push(client.id);
 		client.publish('turnEnd', {
 			target: client.id,
 			giveup: true
 		}, true);
 	}else{
-		client.chat(text);
+		client.chat(chatText);
 	}
 	if(play) if(my.game.primary + my.game.giveup.length >= my.game.seq.length){
 		clearTimeout(my.game.hintTimer);

@@ -18,6 +18,7 @@
 
 var Const = require('../../const');
 var Lizard = require('../../sub/lizard');
+var Input = require('./_input');
 var DB;
 var DIC;
 
@@ -194,6 +195,8 @@ exports.submit = function(client, text, data){
 		composedText = composeHangulInput(text);
 		if(composedText) text = composedText;
 	}
+	// 칸을 고르지 않은 입력과 관전자의 입력은 채팅이므로 바꾸지 않는다.
+	if(data && play && !client.robot) text = Input.convertInput(text, my.rule.lang, my.opts);
 	checkAnswer.call(my, client, text, data, play);
 };
 function checkAnswer(client, text, data, play){

@@ -18,6 +18,7 @@
 
 var Const = require('../../const');
 var Lizard = require('../../sub/lizard');
+var Input = require('./_input');
 var DB;
 var DIC;
 
@@ -136,6 +137,7 @@ exports.submit = function(client, text, data){
 	var morseDecoded;
 	var morseMap;
 	var composedText;
+	var chatText;
 
 	if(!mgt) return;
 	if(!mgt.robot) if(mgt != client.id) return;
@@ -166,6 +168,8 @@ exports.submit = function(client, text, data){
 		composedText = composeHangulInput(text);
 		if(composedText) text = composedText;
 	}
+	chatText = text; // 단어가 아닌 입력은 바꾸기 전의 글로 채팅한다.
+	if(!client.robot) text = Input.convertInput(text, my.rule.lang, my.opts);
 
 	if(isChainable(text, my.game.theme)){
 		if(my.game.chain.indexOf(text) == -1){
@@ -211,7 +215,22 @@ exports.submit = function(client, text, data){
 					else if(my.opts.loanword && ($doc.flag & Const.KOR_FLAG.LOANWORD)) denied(405);
 					else preApproved();
 				}else{
-					denied();
+					handleNickname();
+				}
+				function handleNickname(){
+					if(!my.opts.nicknam) return handleUnknown();
+					DB.users.findOne([ 'nickname', text ]).limit([ 'nickname', true ]).on(function($user){
+						if(!$user || !$user.nickname) return handleUnknown();
+						$doc = { mean: "User nickname", theme: "", type: "nickname" };
+						preApproved();
+					});
+				}
+				function handleUnknown(){
+					if(my.opts.nonoinjeong) return denied(412);
+					if(!my.opts.ggangganunknown) return denied();
+					// 완성된 글자인지는 isChainable에서 이미 확인했다.
+					$doc = { mean: "Non-dictionary word", theme: "", type: "unknown" };
+					preApproved();
 				}
 			}
 			DB.kkutu[l].findOne([ '_id', text ], [ 'type', Const.KOR_GROUP ]).on(onDB);
@@ -219,7 +238,7 @@ exports.submit = function(client, text, data){
 			client.publish('turnError', { code: 409, value: text }, true);
 		}
 	}else{
-		client.chat(text);
+		client.chat(chatText);
 	}
 };
 exports.getScore = function(text, delay, ignoreMission){
