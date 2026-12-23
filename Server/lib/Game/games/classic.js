@@ -357,6 +357,8 @@ exports.submit = function(client, text){
 			}else if(my.opts.unknown || my.opts.ggangganunknown){
 				if(text.length < 2){
 					denied();
+				}else if(!my.opts.unknown && !/^[가-힣]+$/.test(text)){ // 깐깐한 비사전은 완성된 글자만 허용한다.
+					denied(413);
 				}else{
 					$doc = {
 						mean: "Non-dictionary word",
