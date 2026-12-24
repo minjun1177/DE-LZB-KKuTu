@@ -173,7 +173,7 @@
 		"serverEnter": "Connect",
 
 		"websocketUnsupport": "This game supports Internet Explorer (10+), Chrome (16+), Firefox (11+), Opera (12.1+), Safari (6+)!<br>Please update your browser.",
-		"dictionarySupport": "Dictionary Data Provided by: <a href='http://stdweb2.korean.go.kr/' target='_blank'>Standard Korean Language Dictionary</a>, <a href='http://wordnet.princeton.edu' target='_blank'>WordNet</a><br><label style='color: #777777;'>WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.</label>",
+		"dictionarySupport": "Dictionary Data Provided by: <a href='http://stdweb2.korean.go.kr/' target='_blank'>Standard Korean Language Dictionary</a>, <a href='http://wordnet.princeton.edu' target='_blank'>WordNet</a>, <a href='https://ko.wikipedia.org' target='_blank'>Korean Wikipedia</a><br><label style='color: #777777;'>WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.</label><br><label style='color: #777777;'>Definitions marked (위키백과) are adapted from Korean Wikipedia and available under the <a href='https://creativecommons.org/licenses/by-sa/4.0/' target='_blank'>Creative Commons Attribution-ShareAlike 4.0 International License</a>.</label>",
 		"sandbox": "Sandbox :: SDBX",
 		"etcSupport": "Help: <a href='http://cafe.naver.com/sdbx' target='_blank'>Sandbox :: SDBX</a>",
 		"welcome": "Welcome.",

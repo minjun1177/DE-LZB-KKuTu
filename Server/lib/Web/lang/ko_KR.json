@@ -167,7 +167,7 @@
 		"serverEnter": "접속",
 		
 		"websocketUnsupport": "본 게임은 Internet Explorer(10), 크롬(16), 파이어폭스(11), 오페라(12.1), 사파리(6) 이상의 버전에서 지원합니다!<br>브라우저를 업데이트해 주세요.",
-		"dictionarySupport": "사전 정보 제공:<a href='http://wordnet.princeton.edu' target='_blank'>WordNet</a>, <a href='https://stdict.korean.go.kr' target='_blank'>국립국어원 표준국어대사전</a>, <a href='https://opendict.korean.go.kr' target='_blank'>국립국어원 우리말샘</a><br><label style='color: #777777;'>WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.</label><br><label style='color: #777777;'>단어의 뜻 풀이 정보는 <a href='https://creativecommons.org/licenses/by-sa/2.0/kr/' target='_blank'>크리에이티브 커먼즈 저작자표시-동일조건변경허락 2.0 대한민국 라이선스</a>에 따라 이용 가능합니다.</label>",
+		"dictionarySupport": "사전 정보 제공:<a href='http://wordnet.princeton.edu' target='_blank'>WordNet</a>, <a href='https://stdict.korean.go.kr' target='_blank'>국립국어원 표준국어대사전</a>, <a href='https://opendict.korean.go.kr' target='_blank'>국립국어원 우리말샘</a>, <a href='https://ko.wikipedia.org' target='_blank'>한국어 위키백과</a><br><label style='color: #777777;'>WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.</label><br><label style='color: #777777;'>단어의 뜻 풀이 정보는 <a href='https://creativecommons.org/licenses/by-sa/2.0/kr/' target='_blank'>크리에이티브 커먼즈 저작자표시-동일조건변경허락 2.0 대한민국 라이선스</a>에 따라 이용 가능합니다.</label><br><label style='color: #777777;'>(위키백과)로 표시된 뜻 풀이는 한국어 위키백과의 글을 다듬은 것으로, <a href='https://creativecommons.org/licenses/by-sa/4.0/deed.ko' target='_blank'>크리에이티브 커먼즈 저작자표시-동일조건변경허락 4.0 국제 라이선스</a>에 따라 이용 가능합니다.</label>",
 		"sandbox": "샌드박스 :: SDBX",
 		"etcSupport": "도움:<a href='http://cafe.naver.com/sdbx' target='_blank'>샌드박스 :: SDBX</a>",
 		"welcome": "환영합니다.",
