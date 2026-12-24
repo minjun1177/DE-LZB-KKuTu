@@ -888,6 +888,7 @@ function getChar(text){
 		case 'KAP': return text.charAt(0);
 	}
 };
+exports.getSubChar = getSubChar;
 function getSubChar(char){
 	var my = this;
 	var r;
